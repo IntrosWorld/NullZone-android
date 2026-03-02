@@ -1,5 +1,7 @@
 #pragma once
 
+enum class SOUNDS { PISTOL, SMG, RIFLE, SHOTGUN, SNIPER, WALKING, EXPLOSION };
+
 class SoundsManager {
 private:
     static const int numAliases = 6;
@@ -16,20 +18,21 @@ public:
     std::atomic<float> isLoading = false;
     SoundsManager();
     void loadSounds();
-    Sound getSound(int id);
+    Sound getSound(SOUNDS sound);
     void playSound(int id);
+    void playSoundWithVarPitch(SOUNDS sound);
     void playSoundWithVarPitch(int id);
     void unload();
 };
 
 SoundsManager::SoundsManager() {
-    paths[0] = ("audio/pistol.wav");
-    paths[1] = ("audio/smg.wav");
-    paths[2] = ("audio/rifle.wav");
-    paths[3] = ("audio/shotgun.wav");
-    paths[4] = ("audio/sniper.wav");
-    paths[5] = "audio/walking.wav";
-    paths[6] = "audio/explosion.wav";
+    paths[(int)SOUNDS::PISTOL] = ("audio/pistol.wav");
+    paths[(int)SOUNDS::SMG] = ("audio/smg.wav");
+    paths[(int)SOUNDS::RIFLE] = ("audio/rifle.wav");
+    paths[(int)SOUNDS::SHOTGUN] = ("audio/shotgun.wav");
+    paths[(int)SOUNDS::SNIPER] = ("audio/sniper.wav");
+    paths[(int)SOUNDS::WALKING] = "audio/walking.wav";
+    paths[(int)SOUNDS::EXPLOSION] = "audio/explosion.wav";
 }
 
 inline void SoundsManager::loadSounds() {
@@ -40,8 +43,8 @@ inline void SoundsManager::loadSounds() {
     }
 }
 
-inline Sound SoundsManager::getSound(int id) {
-    return sounds[id];
+inline Sound SoundsManager::getSound(SOUNDS sound) {
+    return sounds[(int)sound];
 }
 
 inline void SoundsManager::playSound(int id) {
@@ -51,10 +54,22 @@ inline void SoundsManager::playSound(int id) {
         PlaySound(sounds[id]);
 }
 
+inline void SoundsManager::playSoundWithVarPitch(SOUNDS sound) {
+    int id = (int)sound;
+    float pitch = 0.9f + (float)GetRandomValue(0, 20) / 100.0f; 
+    if (id < soundAliasCount) {
+        SetSoundPitch(soundAliases[id][(currentPlayingAlias[id])%numAliases], pitch);
+        PlaySound(soundAliases[id][(currentPlayingAlias[id]++)%numAliases]);
+    } else {
+        SetSoundPitch(sounds[id], pitch);
+        PlaySound(sounds[id]);
+    }
+}
+
 inline void SoundsManager::playSoundWithVarPitch(int id) {
     float pitch = 0.9f + (float)GetRandomValue(0, 20) / 100.0f; 
     if (id < soundAliasCount) {
-        SetSoundPitch(soundAliases[id][(currentPlayingAlias[id]++)%numAliases], pitch);
+        SetSoundPitch(soundAliases[id][(currentPlayingAlias[id])%numAliases], pitch);
         PlaySound(soundAliases[id][(currentPlayingAlias[id]++)%numAliases]);
     } else {
         SetSoundPitch(sounds[id], pitch);
@@ -77,6 +92,8 @@ inline void SoundsManager::unload() {
 }
 
 inline void SoundsManager::loadData() {
+    InitAudioDevice();
+
     for (int i = 0; i < numSounds; i++) {
         sounds[i] = LoadSound(paths[i].c_str());
         unitLoaded = (float)(i+1)/numSounds;

@@ -1,13 +1,15 @@
 #pragma once
 
-extern mapLoader MapLoader;
+#include "raylib.h"
+#include "raymath.h"
+#include "constants.h"
 
 class Bullet
 {
 private:
-    float speed = 900;
+    float speed = WeaponConfig::BULLET_SPEED;
     float angle = 0.0f;
-    int spriteID = 2;
+    SPRITES sprite = SPRITES::BULLET;
     Rectangle srcRect = {0, 0, 8, 4};
     void loadData(int x);
 
@@ -16,36 +18,43 @@ private:
     float anglePhi = 0;
 
 public:
-    bool active = true;
+    bool active = true;  // Pool requires this field
     float range;
     bool shotByEnemy = false;
     Vector2 position = { 0 };
     Vector2 velocity = { 0 };
     bool explosive = false;
-    Bullet(int type, float shootAngle);
-    ~Bullet();
 
+    // Collider - pool needs to access this
     Rectangle collider = { 0 };
-
     float damage = 0.0f;
 
-    void disable();
+    Bullet() = default;  // Pool requires default constructor
+    ~Bullet();
 
+    // Initialize/reset bullet (instead of constructor)
+    void reset(int type, float shootAngle, Vector2 pos, bool byEnemy, float dmg, float rng);
+
+    void disable();
     void update();
     void draw();
     void setExplosive();
 };
 
-Bullet::Bullet(int type, float shootAngle)
+Bullet::~Bullet()
+{
+
+}
+
+inline void Bullet::reset(int type, float shootAngle, Vector2 pos, bool byEnemy, float dmg, float rng)
 {
     loadData(type);
     angle = shootAngle;
     active = true;
-}
-
-Bullet::~Bullet()
-{
-
+    position = pos;
+    shotByEnemy = byEnemy;
+    damage = dmg;
+    range = rng;
 }
 
 inline void Bullet::disable()
@@ -72,7 +81,7 @@ inline void Bullet::update()
 inline void Bullet::draw()
 {
     if (!active) return;
-    Texture tex = spriteManager.sprite(this->spriteID);
+    Texture tex = spriteManager.sprite(this->sprite);
     Rectangle src = this->srcRect;
     Rectangle dst = {position.x, position.y-src.height/2*scale, src.width*scale*2, src.height*scale};
     if (explosive) dst.width /= 2;
@@ -87,7 +96,7 @@ inline void Bullet::loadData(int x) {
 inline void Bullet::setExplosive() {
     this->explosive = true;
     this->speed = 450;
-    this->spriteID = 9;
+    this->sprite = SPRITES::GRENADE;
     this->srcRect = {0, 0, 6, 6};
     this->scale = 6.0f;
     this->anglePhi = 45.0f;

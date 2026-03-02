@@ -4,11 +4,11 @@
 class Tilemap
 {
 private:
-    int tileSetId;
+    SPRITES tileSet;
     Vector2 tileSize;
     int data[100][100];
 public:
-    Tilemap(int TileSetID, Vector2 TileSize);
+    Tilemap(SPRITES _tileSet, Vector2 TileSize);
     ~Tilemap();
     void setTile(Vector2 position, int tile);
     int getTile(Vector2 position);
@@ -17,9 +17,9 @@ public:
     void clear();
 };
 
-Tilemap::Tilemap(int TileSetID, Vector2 TileSize)
+Tilemap::Tilemap(SPRITES _tileSet, Vector2 TileSize)
 {
-    tileSetId = TileSetID;
+    tileSet = _tileSet;
     tileSize = TileSize;
 }
 
@@ -54,7 +54,7 @@ inline void Tilemap::draw(Rectangle camRect)
         {
             float delX = data[i][j]%4;
             float delY = (float)((int)data[i][j]/4);
-            DrawTexturePro(spriteManager.sprite(tileSetId), Rectangle{delX*tileSize.x, delY*tileSize.y, tileSize.x, tileSize.y}, Rectangle{(float)i*tileDrawSize, (float)j*tileDrawSize, tileDrawSize, tileDrawSize}, Vector2Zero(), 0.0f, WHITE);
+            DrawTexturePro(spriteManager.sprite(tileSet), Rectangle{delX*tileSize.x, delY*tileSize.y, tileSize.x, tileSize.y}, Rectangle{(float)i*tileDrawSize, (float)j*tileDrawSize, tileDrawSize, tileDrawSize}, Vector2Zero(), 0.0f, WHITE);
         }
 
     }

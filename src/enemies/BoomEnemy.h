@@ -1,9 +1,9 @@
 class BoomEnemy: public Enemy {
     private:
-        AnimatedSprite sprite = AnimatedSprite(8, 3, (int[]){4, 4, 1}, 10);
+        AnimatedSprite sprite = AnimatedSprite(SPRITES::BOOM, 3, (int[]){4, 4, 1}, 10);
         bool isAlarmed = false;
     public:
-    BoomEnemy(Vector2 pos) : Enemy(3, {20, 30}, 4) {
+    BoomEnemy(Vector2 pos) : Enemy(3, 20, 30, 4) {
         position = pos;
         speed = 250;
         sprite.scale = 5;

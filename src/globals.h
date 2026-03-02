@@ -3,8 +3,8 @@
 const bool DEBUG = false;
 const bool soundEnabled = true;
 
-int SCREENWIDTH = 1200;
-int SCREENHEIGHT = 900;
+int SCREENWIDTH = 1000;
+int SCREENHEIGHT = 800;
 
 const int tileDrawSize = 96;
 

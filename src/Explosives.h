@@ -97,14 +97,14 @@ public:
                 Rectangle sourceRec = { (float)explosivesArr[i].frame*swidth, 0, (float)swidth, (float)sheight};
                 Rectangle dstRec = { explosivesArr[i].position.x, explosivesArr[i].position.y, swidth*explosivesArr[i].scale, sheight*explosivesArr[i].scale};
                 DrawCircleV(explosivesArr[i].position, explosivesArr[i].scale*20, Fade(BLACK, 0.1));
-                DrawTexturePro(spriteManager.sprite(12), sourceRec, dstRec, {swidth / 2 * explosivesArr[i].scale, sheight / 2 * explosivesArr[i].scale}, explosivesArr[i].rotation, WHITE);
+                DrawTexturePro(spriteManager.sprite(SPRITES::EXPLOSION), sourceRec, dstRec, {swidth / 2 * explosivesArr[i].scale, sheight / 2 * explosivesArr[i].scale}, explosivesArr[i].rotation, WHITE);
             } else {
                 int swidth = 6;
                 int sheight = 6;
                 float scale = 4 + sinf(powf(explosivesArr[i].timePassed, 3)*8.0f);
                 Rectangle sourceRec = { 0, 0, (float)swidth, (float)sheight};
                 Rectangle dstRec = {explosivesArr[i].position.x, explosivesArr[i].position.y, swidth*scale, sheight*scale};
-                DrawTexturePro(spriteManager.sprite(9), sourceRec, dstRec, {swidth / 2 * scale, sheight / 2 * scale}, explosivesArr[i].rotation, WHITE);
+                DrawTexturePro(spriteManager.sprite(SPRITES::GRENADE), sourceRec, dstRec, {swidth / 2 * scale, sheight / 2 * scale}, explosivesArr[i].rotation, WHITE);
             }
         }
     }

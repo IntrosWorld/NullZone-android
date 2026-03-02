@@ -1,7 +1,16 @@
 #pragma once
+#include "raylib.h"
+#include "raymath.h"
+#include "constants.h"
 #include "Bullet.h"
 
-extern std::vector<Bullet> bullets;
+// Forward declaration - full definition in pool.h
+class BulletPool;
+
+extern BulletPool* g_bulletPool;
+
+// Forward declare the spawn helper - defined after pool.h is included
+Bullet* gunSpawnBullet(int type, float angle, Vector2 position, bool isEnemy, float damage, float range);
 //extern SoundsManager soundManager;
 
 class Gun {
@@ -19,7 +28,7 @@ private:
     Vector2 offset = {0, 0};
     
     
-    void loadData(gunType t);
+    void loadData(WeaponConfig::Type t);
     
     float lastFired = 0;
     
@@ -32,9 +41,9 @@ private:
     
     Particles shootParticles = Particles();
     public:
-    Gun(gunType GunType);
+    Gun(WeaponConfig::Type GunType);
     Gun();
-    gunType type;
+    WeaponConfig::Type type;
     ~Gun();
     
     Vector2 position;
@@ -64,17 +73,17 @@ private:
 
 };
 
-inline void Gun::loadData(gunType t)
+inline void Gun::loadData(WeaponConfig::Type t)
 {
-    if (t == NONE) return;
+    if (t == WeaponConfig::Type::NONE) return;
     shootParticles.oneShot = true;
     shootParticles.initialVelocity = 100;
     shootParticles.spread = 1.5f;
     shootParticles.lifetime = 0.2f;
 
     active = true;
-    srcTexture = gunSizes[t-1];
-    gunData dat = GunData[t-1];
+    srcTexture = gunSizes[(int)t-1];
+    gunData dat = GunData[(int)t-1];
     numbullets = dat.numbullets;
     bulletsIn = numbullets;
     clips = dat.clips;
@@ -97,15 +106,18 @@ inline void Gun::shoot(bool isEnemy)
     {
         float angle = rotation + (i*spreadAngle) - ((spreadNumber - 1) * (spreadAngle/2));
         angle += GetRandomValue(-100, 100)/100.0f * inaccuracy;
-        Bullet b = Bullet(type, angle);
-        b.shotByEnemy = isEnemy;
-        b.range = range;
-        b.damage = damage;
-        b.position = Vector2Add(position, Vector2Rotate(Vector2{srcTexture.width*5.4f, 0}, angle));
-        if (this->type == RPG) {
-            b.setExplosive();
+        
+        // Use pool instead of vector
+        Bullet* b = gunSpawnBullet((int)type, angle, 
+            Vector2Add(position, Vector2Rotate(Vector2{srcTexture.width*5.4f, 0}, angle)), 
+            isEnemy, damage, range);
+        
+        if (b) {
+            if (this->type == WeaponConfig::Type::RPG) {
+                b->setExplosive();
+            }
         }
-        bullets.push_back(b);
+        
         lastFired = 0;
     }
 
@@ -124,7 +136,7 @@ inline void Gun::shoot(bool isEnemy)
     justShot = true;
 }
 
-inline Gun::Gun(gunType GunType)
+inline Gun::Gun(WeaponConfig::Type GunType)
 {
     type = GunType;
     loadData(type);
@@ -141,7 +153,7 @@ Gun::~Gun()
 
 inline bool Gun::fire(bool isEnemy)
 {
-    if (type == NONE) return false;
+    if (type == WeaponConfig::Type::NONE) return false;
     if (lastFired > firerate and bulletsIn > 0 and !reloading)
     {
         bulletsIn--;
@@ -153,7 +165,7 @@ inline bool Gun::fire(bool isEnemy)
 
 inline void Gun::update(Vector2 aim, Vector2 pos)
 {
-    if(!active or type == NONE) return;
+    if(!active or type == WeaponConfig::Type::NONE) return;
     position = pos;
     Vector2 del = Vector2Subtract(aim, position);
     float mouseAim = atan2(del.y, del.x);
@@ -182,12 +194,12 @@ inline void Gun::update(Vector2 aim, Vector2 pos)
 
 inline void Gun::draw()
 {
-    if(!active || type == NONE) return;
+    if(!active || type == WeaponConfig::Type::NONE) return;
     srcTexture.height = spriteFlip*abs(srcTexture.height);
     float scale = 5.4f;
     Vector2 org = {1*scale, 2*scale};
     Rectangle dst = {position.x, position.y, srcTexture.width*scale, abs(srcTexture.height)*scale};
-    DrawTexturePro(spriteManager.sprite(1), srcTexture, dst, org, rotation*RAD2DEG, WHITE);
+    DrawTexturePro(spriteManager.sprite(SPRITES::GUNS), srcTexture, dst, org, rotation*RAD2DEG, WHITE);
     if (reloading) {
         DrawRing(Vector2Add(position, {0, 30}), 8, 10, 0, reloadingTime/reloadTime * 360.0f, 64, WHITE);
     }
@@ -218,5 +230,5 @@ inline void Gun::reload() {
 }
 
 inline void Gun::ammoPickup() {
-    clips = GunData[type - 1].clips;
+    clips = GunData[(int)type - 1].clips;
 }

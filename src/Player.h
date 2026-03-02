@@ -1,7 +1,20 @@
 #pragma once
 
-extern mapLoader MapLoader;
-extern Explosives explosives;
+#include "raylib.h"
+#include "raymath.h"
+#include "constants.h"
+
+// Forward declarations
+class mapLoader;
+class Explosives;
+class BulletPool;
+
+extern std::vector<Bullet> bullets;
+
+// External references (defined in game.cpp)
+extern mapLoader* g_mapLoader;
+// extern Explosives* g_explosives;
+extern BulletPool* g_bulletPool;
 
 typedef struct breadCrumb {
     Vector2 position;
@@ -21,7 +34,7 @@ private:
     bool dashing = 0;
     Vector2 dashVelocity;
 
-    AnimatedSprite sprite = AnimatedSprite(3, 3, (int[]){8, 8, 8}, 10);
+    AnimatedSprite sprite = AnimatedSprite(SPRITES::PLAYER, 3, (int[]){8, 8, 8}, 10);
 
     float lastBreadCrumbTime = 0;
     bool justHit = false;
@@ -45,7 +58,7 @@ public:
     Vector2 velocity = { 0 };
     Vector2 knockback = { 0 };
     camera cam = camera();
-    Gun gun = Gun(PISTOL);
+    Gun gun = Gun(WeaponConfig::Type::PISTOL);
 
     int charges = 3;
     float health = 100;
@@ -112,7 +125,7 @@ inline void Player::draw() {
         for (auto &&crumb : breadCrumbs) {
             DrawCircleV(crumb.position, 5, YELLOW);
         }
-    if (justHit) BeginShaderMode(flashShader);
+    if (justHit) BeginShaderMode(shaderManager.shader(SHADER::FLASH));
     sprite.draw(position);
     if (justHit) EndShaderMode();
     if (!dead) gun.draw();
@@ -130,7 +143,7 @@ inline void Player::fire() {
     if (gun.fire(false)) {
         Vector2 del = Vector2{cos(gun.rotation), sin(gun.rotation)};
         del = Vector2Scale(del, gun.kickback);
-        if (gun.type == SNIPER or gun.type == SHOTGUN) visionBlur = 2;
+        if (gun.type == WeaponConfig::Type::SNIPER or gun.type == WeaponConfig::Type::SHOTGUN) visionBlur = 2;
         cam.shake(del, gun.kickback / 5);
         knockback = Vector2Normalize(Vector2Subtract(position, getGlobalMousePosition()));
         knockback = Vector2Scale(knockback, gun.kickback*50);
@@ -173,13 +186,13 @@ inline void Player::updateGun() {
 
     gun.update(getGlobalMousePosition(), Vector2{position.x, position.y});
 
-    for (auto &&bullet : bullets) {
-        if (CheckCollisionRecs(collider, bullet.collider) && bullet.shotByEnemy)
+    g_bulletPool->forEachActive([this](Bullet& b) {
+        if (b.active && CheckCollisionRecs(collider, b.collider) && b.shotByEnemy)
         {
-            applyDamage(bullet.damage, bullet.velocity);
-            bullet.disable();
+            applyDamage(b.damage, b.velocity);
+            b.disable();
         }
-    }
+    });
 }
 
 inline void Player::handleInput() {
@@ -203,7 +216,7 @@ inline void Player::handleInput() {
     }
     if(IsKeyPressed(KEY_G)) {
         throwGun(position, gun.type);
-        gun = Gun(NONE);
+        gun = Gun(WeaponConfig::Type::NONE);
     }
     if (IsKeyPressed(KEY_R)) {
         gun.reload();
@@ -274,6 +287,6 @@ inline void Player::applyDamage(float damage, Vector2 direction) {
 inline void Player::reset() {
     dead = false;
     health = 100;
-    Gun gun = Gun(PISTOL);
+    Gun gun = Gun(WeaponConfig::Type::PISTOL);
     sprite.playingOnce = false;
 }

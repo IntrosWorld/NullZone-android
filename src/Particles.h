@@ -51,7 +51,7 @@ inline void Particle::draw()
             DrawRectanglePro(Rectangle{position.x - size/2, position.y - size/2, size, size}, {size/2, size/2}, rotation, RAYWHITE);
         } else {                
             float clampedScale = Clamp(scale*scale / 80, 0.0f, 1.0f);
-            DrawTexturePro(spriteManager.sprite(textureID), Rectangle{textureFrame*16.0f, 16, 16, 16}, Rectangle{position.x, position.y, drawSize, drawSize}, {drawSize/2, drawSize/2}, rotation, Fade(WHITE, clampedScale));
+            DrawTexturePro(spriteManager.sprite(SPRITES::PARTICLES), Rectangle{textureFrame*16.0f, 16, 16, 16}, Rectangle{position.x, position.y, drawSize, drawSize}, {drawSize/2, drawSize/2}, rotation, Fade(WHITE, clampedScale));
         }
     }
 }
@@ -186,6 +186,6 @@ inline void OverworldParticles::draw(Vector2 referencePoint) {
         int delX = particles[i].spriteIndex%4;
         int delY = (int)(particles[i].spriteIndex/4);
         float scale = 2;
-        DrawTexturePro(spriteManager.sprite(5), Rectangle{(float)delX*16, (float)delY*16, 16, 16}, Rectangle{particles[i].position.x, particles[i].position.y, 16*scale, 16*scale}, Vector2Zero(), 0.0f, WHITE);
+        DrawTexturePro(spriteManager.sprite(SPRITES::PARTICLES), Rectangle{(float)delX*16, (float)delY*16, 16, 16}, Rectangle{particles[i].position.x, particles[i].position.y, 16*scale, 16*scale}, Vector2Zero(), 0.0f, WHITE);
     }
 }

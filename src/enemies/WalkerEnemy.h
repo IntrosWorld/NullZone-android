@@ -1,8 +1,8 @@
 class WalkerEnemy: public Enemy {
     private:
-        AnimatedSprite sprite = AnimatedSprite(6, 3, (int[]){4, 4, 4}, 10);
+        AnimatedSprite sprite = AnimatedSprite(SPRITES::WALKER, 3, (int[]){4, 4, 4}, 10);
     public:
-        WalkerEnemy(Vector2 pos) : Enemy(5, {20, 30}, 1) {
+        WalkerEnemy(Vector2 pos) : Enemy(5, 20, 30, 1) {
             position = pos;
             speed = 280;
             sprite.scale = 5;

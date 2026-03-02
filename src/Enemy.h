@@ -2,6 +2,7 @@
 
 extern Player player;
 extern std::vector<Bullet> bullets;
+extern BulletPool* g_bulletPool;
 
 enum enemyState {IDLE, PATROLLING, CHASING, DEAD};
 
@@ -22,16 +23,16 @@ public:
     Rectangle collider = { 0 };
     enemyState state;
 
-    Enemy(int _h, Vector2 _s, float _w) {
-        health = _h;
-        size = _s;
-        weight = _w;
-        collider.width = size.x;
-        collider.height = size.y;
-    }
+    Enemy(int _health, int colliderWidth, int colliderHeight, float _weight)
+    : health(_health),
+      size{(float)colliderWidth, (float)colliderHeight},
+      weight(_weight),
+      collider{0, 0, (float)colliderWidth, (float)colliderHeight}
+    {   }
 
     void move() {
-        collider = Rectangle{position.x, position.y, 40, 40};
+        collider.x = position.x;
+        collider.y = position.y;
         collider = MapLoader.checkCollisions(collider, velocity);
         position = Vector2{collider.x, collider.y};
     }
@@ -40,12 +41,10 @@ public:
     virtual void draw() {};
     virtual void death() {};
 
-    void damageCheck() {
-        for (auto &&bullet : bullets) {
-            if (CheckCollisionRecs(collider, bullet.collider) && !bullet.shotByEnemy) {
-                applyDamage(bullet.damage, bullet.velocity, 1);
-                bullet.disable();
-            }
+    void damageCheck(Bullet& bullet) {
+        if (CheckCollisionRecs(collider, bullet.collider) && !bullet.shotByEnemy) {
+            applyDamage(bullet.damage, bullet.velocity, 1);
+            bullet.disable();
         }
     }
 
@@ -61,7 +60,9 @@ public:
 
     void baseUpdate() {
         if(!dead) {
-            damageCheck();
+            g_bulletPool->forEachActive([this](Bullet& b) {
+                damageCheck(b);
+            });
         } else {
             removeTimer -= delta;
             if (removeTimer <= 0) active = false;

@@ -5,7 +5,7 @@ enum CollectibleType {GUN, AMMO, MEDIKIT, CHARGE};
 class Collectible
 {
 private:
-    int spriteID;
+    SPRITES sprite;
     bool hudActive = false;
     float hudAnimTimer = 0;
     float hudTimePassed = 0;
@@ -13,7 +13,7 @@ private:
 public:
     bool active = true;
     Rectangle spriteRect;
-    gunType gType = PISTOL;
+    gunType gType = WeaponConfig::Type::PISTOL;
     int ammoCount = 0;
     float healAmount = 0;
 
@@ -49,21 +49,21 @@ inline void Collectible::loadData(CollectibleType t, int k)
     case GUN:
         if (k == 0) active = false;
         gType = (gunType)(k);
-        spriteID = 1;
+        sprite = SPRITES::GUNS;
         spriteRect = gunSizes[k-1];
         break;
     case AMMO:
         ammoCount = k;
-        spriteID = 4;
+        sprite = SPRITES::COLLECTIBLES;
         spriteRect = {16, 0, 16, 16};
         break;
     case MEDIKIT:
         healAmount = k;
-        spriteID = 4;
+        sprite = SPRITES::COLLECTIBLES;
         spriteRect = {0, 0, 16, 16};
         break;
     default:
-        spriteID = 4;
+        sprite = SPRITES::COLLECTIBLES;
         spriteRect = {32, 0, 16, 16};
         break;
     }
@@ -76,9 +76,9 @@ inline void Collectible::draw()
     if (animTimer > 2) animTimer = 0;
     Rectangle dstRect = {position.x, position.y, spriteRect.width*drawScale, spriteRect.height*drawScale};
     Vector2 origin = {spriteRect.width*drawScale/2, spriteRect.height*drawScale/2};
-    DrawTexturePro(spriteManager.sprite(spriteID), spriteRect, dstRect, origin, 0, Fade(BLACK, 0.5));
+    DrawTexturePro(spriteManager.sprite(sprite), spriteRect, dstRect, origin, 0, Fade(BLACK, 0.5));
     dstRect.y += -10.0f + 5.0f*sin(2 * animTimer/2.0f * PI);
-    DrawTexturePro(spriteManager.sprite(spriteID), spriteRect, dstRect, origin, 0, WHITE);
+    DrawTexturePro(spriteManager.sprite(sprite), spriteRect, dstRect, origin, 0, WHITE);
     if (Vector2DistanceSqr(position, player.position) < 400*(drawScale*drawScale))
     {
         if (type == GUN) {

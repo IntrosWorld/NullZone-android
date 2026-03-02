@@ -12,7 +12,6 @@ Game game = Game();
 int main() {
     SetConfigFlags(FLAG_MSAA_4X_HINT);
     InitWindow(SCREENWIDTH, SCREENHEIGHT, "NullZone");
-    InitAudioDevice();
     if (!soundEnabled) SetMasterVolume(0);
     else SetMasterVolume(100);
     game.init();

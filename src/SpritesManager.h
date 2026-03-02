@@ -5,6 +5,9 @@
 #include <atomic>
 #include <string>
 
+enum class SPRITES { TILESET, GUNS, BULLET, PLAYER, COLLECTIBLES, PARTICLES, WALKER, SHOOTER, BOOM, GRENADE, CROSSHAIR,
+                     EXPLOSION_PARTICLES, EXPLOSION, ALLY, ALLY_SPAWNER};
+
 class SpritesManager
 {
 private:
@@ -21,26 +24,26 @@ public:
     SpritesManager();
     ~SpritesManager();
     void loadSprites();
-    Texture sprite(int n);
+    Texture sprite(SPRITES sprite);
     void unload();
 };
 
 SpritesManager::SpritesManager() {
-    paths[0] = ("img/tilesetNew.png");
-    paths[1] = ("img/gunsAlt.png");
-    paths[2] = ("img/bullet.png");
-    paths[3] = ("img/charactah.png");
-    paths[4] = ("img/collectibles.png");
-    paths[5] = ("img/particles.png");
-    paths[6] = ("img/enemy1.png");
-    paths[7] = ("img/enemy2.png");
-    paths[8] = ("img/enemy3.png");
-    paths[9] = ("img/grenade.png");
-    paths[10] = ("img/crosshair.png");
-    paths[11] = ("img/explosionParticles.png");
-    paths[12] = ("img/explosion.png");
-    paths[13] = ("img/ally.png");
-    paths[14] = ("img/allySpawner.png");
+    paths[(int)SPRITES::TILESET] = ("img/tilesetNew.png");
+    paths[(int)SPRITES::GUNS] = ("img/gunsAlt.png");
+    paths[(int)SPRITES::BULLET] = ("img/bullet.png");
+    paths[(int)SPRITES::PLAYER] = ("img/charactah.png");
+    paths[(int)SPRITES::COLLECTIBLES] = ("img/collectibles.png");
+    paths[(int)SPRITES::PARTICLES] = ("img/particles.png");
+    paths[(int)SPRITES::WALKER] = ("img/enemy1.png");
+    paths[(int)SPRITES::SHOOTER] = ("img/enemy2.png");
+    paths[(int)SPRITES::BOOM] = ("img/enemy3.png");
+    paths[(int)SPRITES::GRENADE] = ("img/grenade.png");
+    paths[(int)SPRITES::CROSSHAIR] = ("img/crosshair.png");
+    paths[(int)SPRITES::EXPLOSION_PARTICLES] = ("img/explosionParticles.png");
+    paths[(int)SPRITES::EXPLOSION] = ("img/explosion.png");
+    paths[(int)SPRITES::ALLY] = ("img/ally.png");
+    paths[(int)SPRITES::ALLY_SPAWNER] = ("img/allySpawner.png");
 }
 
 inline void SpritesManager::loadSprites() {
@@ -62,9 +65,9 @@ inline void SpritesManager::setup() {
     isLoading = false;
 }
 
-inline Texture SpritesManager::sprite(int n)
+inline Texture SpritesManager::sprite(SPRITES sprite)
 {
-    return sprites[n];
+    return sprites[(int)sprite];
 }
 
 inline void SpritesManager::unload()

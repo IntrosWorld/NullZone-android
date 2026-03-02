@@ -50,7 +50,7 @@ inline void camera::update(Vector2 pos)
     cam.zoom = lerp(cam.zoom, reqZoom, 2);
     //cam.target = pos;//lerp(cam.target, pos, 25);
     cam.target = Vector2Add(pos, shakeOffset);
-    shakeValue = lerp(shakeValue, 0, 2.0f);
+    shakeValue = lerp(shakeValue, 0, 2.5f);
 
     float randAngle = GetRandomValue(0, 360) * DEG2RAD;
     shakeOffset = Vector2Scale(Vector2Add(Vector2Rotate({1, 0}, randAngle), shakeBias), shakeValue*shakeValue);

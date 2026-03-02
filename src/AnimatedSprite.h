@@ -1,12 +1,12 @@
 #pragma once
 
 extern SpritesManager spriteManager;
-extern Shader flashShader;
+extern ShaderManager shaderManager;
 
 class AnimatedSprite
 {
 private:
-    int spriteSheetID;
+    SPRITES spriteSheet;
     float frameTime;
     int numAnimations;
     int animationID = 0;
@@ -19,7 +19,7 @@ private:
     bool paused = false;
     public:
     int frame = 0;
-    AnimatedSprite(int sprite, int numAnims, int* frames, int FPS);
+    AnimatedSprite(SPRITES sprite, int numAnims, int* frames, int FPS);
     ~AnimatedSprite();
     void play(int animID);
     void playOnce(int animID);
@@ -36,8 +36,8 @@ private:
     float scale = 1;
 };
 
-AnimatedSprite::AnimatedSprite(int sprite, int numAnims, int* frames, int FPS) {
-    spriteSheetID = sprite;
+AnimatedSprite::AnimatedSprite(SPRITES sprite, int numAnims, int* frames, int FPS) {
+    spriteSheet = sprite;
     numAnimations = numAnims;
     totalFrames = frames;
     frameTime = 1/(float)FPS;
@@ -83,13 +83,13 @@ inline void AnimatedSprite::draw(Vector2 position) {
     if(flipH) k = -1;
     Rectangle sourceRec = { (float)frame*swidth, (float)animationID*sheight, (float)k*swidth, (float)sheight};
     Rectangle dstRec = { position.x - swidth*scale/2, position.y - sheight*scale/2, swidth*scale, sheight*scale};
-    DrawTexturePro(spriteManager.sprite(spriteSheetID), sourceRec, dstRec, Vector2Zero(), 0, WHITE);
+    DrawTexturePro(spriteManager.sprite(spriteSheet), sourceRec, dstRec, Vector2Zero(), 0, WHITE);
 }
 
 inline void AnimatedSprite::refresh()
 {
-    height = spriteManager.sprite(spriteSheetID).height;
-    width = spriteManager.sprite(spriteSheetID).width;
+    height = spriteManager.sprite(spriteSheet).height;
+    width = spriteManager.sprite(spriteSheet).width;
     int max = totalFrames[0];
     for (int i = 0; i < numAnimations; i++) if (totalFrames[i] > max) max = totalFrames[i];
     swidth = width/max;
@@ -112,7 +112,7 @@ inline void AnimatedSprite::draw(Vector2 position, Color tint) {
     if(flipH) k = -1;
     Rectangle sourceRec = { (float)frame*swidth, (float)animationID*sheight, (float)k*swidth, (float)sheight};
     Rectangle dstRec = { position.x - swidth*scale/2, position.y - sheight*scale/2, swidth*scale, sheight*scale};
-    BeginShaderMode(flashShader);
-    DrawTexturePro(spriteManager.sprite(spriteSheetID), sourceRec, dstRec, Vector2Zero(), 0, WHITE);
+    BeginShaderMode(shaderManager.shader(SHADER::FLASH));
+    DrawTexturePro(spriteManager.sprite(spriteSheet), sourceRec, dstRec, Vector2Zero(), 0, WHITE);
     EndShaderMode();
 }

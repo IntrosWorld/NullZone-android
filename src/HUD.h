@@ -20,7 +20,7 @@ public:
 };
 
 inline void HUD::update(gunType _selectedGunType, float healthRatio, int _bullets, int _clips, int _charges) {
-    if (selectedGunType != _selectedGunType) gunScale = 2;
+    if (selectedGunType != (int)_selectedGunType) gunScale = 2;
     selectedGunType = (int)_selectedGunType;
     if (health != healthRatio) healthScale = 1.35f;
     health = healthRatio;
@@ -54,12 +54,12 @@ inline void HUD::draw() {
     DrawRectangle(GunRect.x, GunRect.y, GunRect.width, GunRect.height, Fade(WHITE, 0.2));
     DrawRectangleLinesEx({GunRect.x, GunRect.y, GunRect.width, GunRect.height}, 1, WHITE);
     Rectangle dst = {SCREENWIDTH - clipsWidth - bulletsWidth - 30 - drawWidth, SCREENHEIGHT - 10 - drawHeight - yOffset, drawWidth, drawHeight};//{SCREENWIDTH - 15.0f, SCREENHEIGHT - 55.0f, srcTexture.width*scale, srcTexture.height*scale};
-    BeginShaderMode(flashShader);
-    DrawTexturePro(spriteManager.sprite(1), srcTexture, dst, org, 0, WHITE);
+    BeginShaderMode(shaderManager.shader(SHADER::FLASH));
+    DrawTexturePro(spriteManager.sprite(SPRITES::GUNS), srcTexture, dst, org, 0, WHITE);
     EndShaderMode();
     Vector2 mousePos = GetMousePosition();
     mousePos = Vector2Subtract(mousePos, {7, 7});
-    DrawTextureEx(spriteManager.sprite(10), mousePos, 0, 2, WHITE);
+    DrawTextureEx(spriteManager.sprite(SPRITES::CROSSHAIR), mousePos, 0, 2, WHITE);
     DrawText(TextFormat("%d", clips), SCREENWIDTH - clipsWidth - 15, SCREENHEIGHT - 48, 20, WHITE);
     DrawText(TextFormat("%d", bullets), SCREENWIDTH - clipsWidth - 20 - bulletsWidth, SCREENHEIGHT - 10 - 40*bulletScale, 40*bulletScale, WHITE);
 

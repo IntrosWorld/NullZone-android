@@ -15,7 +15,7 @@ class Ally {
         float weight = 0;
         Rectangle collider = { 0 };
 
-        AnimatedSprite sprite = AnimatedSprite(13, 3, (int[]){4, 4, 5}, 10);
+        AnimatedSprite sprite = AnimatedSprite(SPRITES::ALLY, 3, (int[]){4, 4, 5}, 10);
         Vector2 patrolPoint = { 0 };
         bool dirtyPatrolPoint = true;
         float patrolWaitTime = 0;
@@ -53,7 +53,7 @@ class Ally {
         Vector2 target = Vector2Zero();
         Vector2 moveTarget = Vector2Zero();
         bool enemyInSight = false;
-        Gun gun = Gun(PISTOL);
+        Gun gun = Gun(WeaponConfig::Type::PISTOL);
         bool foundBreadCrumb = false;
         Enemy* targetEnemy = NULL;
         
@@ -68,7 +68,7 @@ class Ally {
             health = 40;
             size = {40, 80}; 
             gun.update({position.x + GetRandomValue(-100, 100), position.y + GetRandomValue(-100, 100)}, position);
-            range = GunData[gType - 1].range;
+            range = GunData[(int)gType - 1].range;
         }
     
         void update() {
@@ -156,7 +156,7 @@ class Ally {
         void death() {
             sprite.playOnce(2);
             throwGun(Vector2Add(position, Vector2Scale(Vector2Rotate(Vector2{1, 0}, GetRandomValue(0, 628) / 100.0), 30)), gun.type);
-            gun = Gun(NONE);
+            gun = Gun(WeaponConfig::Type::NONE);
         }
 
         void applyDamage(float damage, Vector2 direction, float impactMultiplier) {
@@ -181,7 +181,7 @@ extern Ally ally;
 
 class AllySpawner {
     private:
-    AnimatedSprite sprite = AnimatedSprite(14, 1, (int[]){10}, 10);
+    AnimatedSprite sprite = AnimatedSprite(SPRITES::ALLY_SPAWNER, 1, (int[]){10}, 10);
     bool active = false;
     
     public:

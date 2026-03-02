@@ -4,7 +4,7 @@ class LevelMaker {
 private:
     Color mapCells[50][50] = { 0 };
     camera cam;
-    Tilemap tiles = Tilemap(0, Vector2{16.0f, 16.0f});
+    Tilemap tiles = Tilemap(SPRITES::TILESET, Vector2{16.0f, 16.0f});
     Vector2 camPos = { 0 };
 public:
     LevelMaker();

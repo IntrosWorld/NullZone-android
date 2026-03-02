@@ -6,7 +6,7 @@
 
 class ShooterEnemy: public Enemy {
     private:
-        AnimatedSprite sprite = AnimatedSprite(7, 3, (int[]){5, 8, 6}, 10);
+        AnimatedSprite sprite = AnimatedSprite(SPRITES::SHOOTER, 3, (int[]){5, 8, 6}, 10);
         Vector2 patrolPoint = { 0 };
         bool dirtyPatrolPoint = true;
         float patrolWaitTime = 0;
@@ -19,10 +19,10 @@ class ShooterEnemy: public Enemy {
         Vector2 target = Vector2Zero();
         Vector2 moveTarget = Vector2Zero();
         bool playerInSight = false;
-        Gun gun = Gun(PISTOL);
+        Gun gun = Gun(WeaponConfig::Type::PISTOL);
         bool foundBreadCrumb = false;
 
-        ShooterEnemy(Vector2 pos, gunType gType): Enemy(40, {40, 55}, 2) {
+        ShooterEnemy(Vector2 pos, gunType gType): Enemy(40, 40, 55, 2) {
             active = true;
             position = pos;
             speed = 200;
@@ -177,6 +177,6 @@ class ShooterEnemy: public Enemy {
             state = DEAD;
             sprite.playOnce(2);
             throwGun(Vector2Add(position, Vector2Scale(Vector2Rotate(Vector2{1, 0}, GetRandomValue(0, 628) / 100.0), 30)), gun.type);
-            gun = Gun(NONE);
+            gun = Gun(WeaponConfig::Type::NONE);
         }
 };

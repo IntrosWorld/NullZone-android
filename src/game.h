@@ -1,21 +1,39 @@
 #pragma once
 
-enum gunType {NONE, PISTOL, SMG, RIFLE, SHOTGUN, SNIPER, RPG};
+#include "raylib.h"
+#include "raymath.h"
+#include "constants.h"
 
+// Forward declarations - no circular dependencies
+class BulletPool;
+class Player;
+class Enemy;
+class Bullet;
+class Gun;
+class mapLoader;
+class Explosives;
+class Camera2D;
+
+// Function forward declarations
 void throwGun(Vector2 position, gunType type);
 void applyAreaDamage(Vector2 position, float damage, float radius);
 void slowMo(float time, float factor);
 void drawMinimap();
 void drawGameOverScreen();
 void toggleFullscreen();
+void drawShaderLoading();
 
-Shader flashShader;
-Shader vignetteShader;
-Shader brightFilter;
-Shader blurShader;
+// Shader references
+// Shader flashShader;
+// Shader vignetteShader;
+// Shader brightFilter;
+// Shader blurShader;
+// Shader shockwaveShader;
 
+// Game systems
 #include "camera.h"
 #include "SpritesManager.h"
+#include "ShaderManager.h"
 #include "Particles.h"
 #include "SoundsManager.h"
 #include "AnimatedSprite.h"
@@ -23,24 +41,46 @@ Shader blurShader;
 #include "Explosives.h"
 #include "Gun.h"
 #include "HUD.h"
+#include "Bullet.h"
+#include "pool.h"
 #include "Player.h"
 #include "Enemy.h"
 
+// Global bullet pool - actual instance
+BulletPool bulletPool;
+
+// Global bullet pool pointer for entity access
+BulletPool* g_bulletPool = nullptr;
+
+
+// Enemy management
 std::vector<std::unique_ptr<Enemy>> enemies;
+
+// Legacy bullets vector (used by Player and Enemy for collision checks)
+std::vector<Bullet> bullets;
+
+
+// Implementation of gunSpawnBullet (declared in Gun.h, needs pool.h)
+inline Bullet* gunSpawnBullet(int type, float angle, Vector2 position, bool isEnemy, float damage, float range) {
+    return g_bulletPool ? g_bulletPool->spawn(type, angle, position, isEnemy, damage, range) : nullptr;
+}
 
 #include "Ally.h"
 #include "Collectible.h"
 #include "Menu.h"
 #include "LevelMaker.h"
 
+// Global game managers
 SpritesManager spriteManager;
 SoundsManager soundManager;
+ShaderManager shaderManager;
 mapLoader MapLoader = mapLoader();
 
-std::vector<Bullet> bullets;
+// Game entities - using pools
 std::vector<Collectible> collectibles;
 
-Ally ally = Ally({0, 0}, SMG);
+// Ally system
+Ally ally = Ally({0, 0}, WeaponConfig::Type::SMG);
 AllySpawner allySpawner = AllySpawner();
 
 Explosives explosives;
@@ -60,9 +100,11 @@ float percentLoaded = 0.0f;
 bool gameWon = false;
 bool gameOver = false;
 
-int resolutionLocation = 0;
-int blurResolutionLocation = 0;
-int blurLocation = 0;
+// int resolutionLocation = 0;
+// int blurResolutionLocation = 0;
+// int blurLocation = 0;
+// int timeLoc = 0;
+// int shockwaveCentreLoc = 0;
 
 float blurAmount = 0;
 
@@ -72,6 +114,8 @@ RenderTexture2D brightDraws;
 RenderTexture2D blurredBrights;
 
 float val = 4;
+float shockwaveTime = 1;
+Vector2 shockwavePosition = Vector2Zero();
 
 class Game {
 public:
@@ -89,22 +133,31 @@ public:
 inline void Game::init() {
     spriteManager.loadSprites();
     soundManager.loadSounds();
-    flashShader = LoadShader(0, "shaders/flash.glsl");
-    vignetteShader = LoadShader(0, "shaders/vignette.glsl");
-    blurShader = LoadShader(0, "shaders/blur.glsl");
-    brightFilter = LoadShader(0, "shaders/brightExtractor.glsl");
-    blurLocation = GetShaderLocation(blurShader, "strength");
-    int resLoc = GetShaderLocation(blurShader, "resolution");
-    Vector2 res = { (float)SCREENWIDTH, (float)SCREENHEIGHT };
-    SetShaderValue(blurShader, resLoc, &res, SHADER_UNIFORM_VEC2);
-    res = { (float)SCREENWIDTH, (float)SCREENHEIGHT };
-    resolutionLocation = GetShaderLocation(vignetteShader, "resolution");
-    blurResolutionLocation = GetShaderLocation(blurShader, "resolution");
-    //toggleFullscreen();
+    // shaderManager.loadShaders();
+    // flashShader = LoadShader(0, "shaders/flash.glsl");
+    // vignetteShader = LoadShader(0, "shaders/vignette.glsl");
+    // blurShader = LoadShader(0, "shaders/blur.glsl");
+    // brightFilter = LoadShader(0, "shaders/brightExtractor.glsl");
+    // shockwaveShader = LoadShader(0, "shaders/shockwave.glsl");
+    // blurLocation = GetShaderLocation(blurShader, "strength");
+    // timeLoc = GetShaderLocation(shockwaveShader, "time");
+    // shockwaveCentreLoc = GetShaderLocation(shockwaveShader, "shockwaveCenter");
+    // int resLoc = GetShaderLocation(blurShader, "resolution");
+    // Vector2 res = { (float)SCREENWIDTH, (float)SCREENHEIGHT };
+    // SetShaderValue(blurShader, resLoc, &res, SHADER_UNIFORM_VEC2);
+    // resLoc = GetShaderLocation(shockwaveShader, "resolution");
+    // SetShaderValue(shockwaveShader, resLoc, &res, SHADER_UNIFORM_VEC2);
+    // res = { (float)SCREENWIDTH, (float)SCREENHEIGHT };
+    // resolutionLocation = GetShaderLocation(vignetteShader, "resolution");
+    // blurResolutionLocation = GetShaderLocation(blurShader, "resolution");
+    // // toggleFullscreen();
     mainDrawPass = LoadRenderTexture(SCREENWIDTH, SCREENHEIGHT);
     brightDraws = LoadRenderTexture(SCREENWIDTH, SCREENHEIGHT);
     blurredBrights = LoadRenderTexture(SCREENWIDTH, SCREENHEIGHT);
     SetTextureFilter(blurredBrights.texture, TEXTURE_FILTER_ANISOTROPIC_4X);
+    
+    // Initialize bullet pool
+    g_bulletPool = &bulletPool;
 }
 
 inline void Game::loadLevel(int level) {
@@ -118,14 +171,14 @@ inline void Game::loadLevel(int level) {
     player.cam.cam.offset = { SCREENWIDTH/2.0f, SCREENHEIGHT/2.0f };
     player.cam.cam.zoom   = 1.0f;
     drawRect = {0, 0, 0, 0};
-    ally = Ally(player.position, (gunType)GetRandomValue(1, 5));
+    ally = Ally(player.position, (WeaponConfig::Type)GetRandomValue(1, 5));
     printf("Placing enemies\n");
     for (int i = 0; i < dat.numEnemySpawnPositions; i++) {
-        if (dat.enemyTypes[i] == 1) enemies.push_back(std::make_unique<ShooterEnemy>(dat.enemySpawnPositions[i], (gunType)GetRandomValue(1, 6)));
+        if (dat.enemyTypes[i] == 1) enemies.push_back(std::make_unique<ShooterEnemy>(dat.enemySpawnPositions[i], (WeaponConfig::Type)GetRandomValue(1, 6)));
         else if (dat.enemyTypes[i] == 2) enemies.push_back(std::make_unique<BoomEnemy>(dat.enemySpawnPositions[i]));
         else enemies.push_back(std::make_unique<WalkerEnemy>(dat.enemySpawnPositions[i]));
-        if (allySpawner.position == Vector2Zero() && GetRandomValue(0, 100) < 5) allySpawner.position = dat.enemySpawnPositions[i];
     }
+    allySpawner.position = dat.enemySpawnPositions[0];
     printf("Placing Collectibles\n");
     for (int i = 0; i < dat.numCollectibleSpawnPositions; i++) {
         collectibles.push_back(Collectible((CollectibleType)dat.collectibleTypes[i], (int)dat.collectibleData[i], dat.collectiblePositions[i]));
@@ -149,10 +202,12 @@ inline void Game::update()
     switch (currentScene)
     {
     case LOADING:
-        if (!spriteManager.isLoading && !soundManager.isLoading) {
+        if (!spriteManager.isLoading && !soundManager.isLoading && !shaderManager.isLoading) {
             spriteManager.setup();
             currentScene = MAIN;
             player.init();
+            shaderManager.setup();
+            shaderManager.setResolution(SCREENWIDTH, SCREENHEIGHT);
         }
         break;
     case MAIN:
@@ -169,7 +224,7 @@ inline void Game::update()
             ShowCursor();
         }
         player.update();
-        blurAmount = Clamp(player.cam.getTrauma() * 5 + player.visionBlur, 0, 4.0);
+        blurAmount = Clamp(player.cam.getTrauma() * 5 + player.visionBlur, 0, 2.0);
         allySpawner.update();
         ally.update();
         for (auto &&enemy : enemies) {
@@ -187,16 +242,10 @@ inline void Game::update()
                 ++ it;
             }
         }
-        for (auto &&bullet : bullets) {
-            bullet.update();
-        }
-        for (auto itx = bullets.begin(); itx != bullets.end();) {
-            if (!itx->active) {
-                itx = bullets.erase(itx);
-            } else {
-                ++ itx;
-            }
-        }
+        // Update bullets using pool - no erase needed
+        bulletPool.forEachActive([](Bullet& b) {
+            b.update();
+        });
         explosives.update();
         overworldParticles.update();
         drawRect = player.cam.getViewRect();
@@ -214,7 +263,9 @@ inline void Game::draw()
 {
     switch (currentScene) {
     case LOADING:
-        percentLoaded = static_cast<float>(spriteManager.unitLoaded)*50 + static_cast<float>(soundManager.unitLoaded)*50;
+        if (shaderManager.isLoading)
+            shaderManager.loadShader();
+        percentLoaded = static_cast<float>(spriteManager.unitLoaded + soundManager.unitLoaded + shaderManager.unitLoaded) * 100.0f / 3.0f;
         DrawRectangle(0, 0, percentLoaded*SCREENWIDTH/100, SCREENHEIGHT, Fade(foregroundColour, 0.1));
         drawMenuBackground("LOADING");
         DrawText(TextFormat("%.0f", percentLoaded), SCREENWIDTH/2 - MeasureText(TextFormat("%.0f", percentLoaded), 30)/2, SCREENHEIGHT/2 - 15, 30, foregroundColour);
@@ -244,10 +295,10 @@ inline void Game::draw()
         BeginTextureMode(mainDrawPass);
         BeginMode2D(player.cam.cam);
         MapLoader.draw(drawRect);
-        for (auto &&bullet : bullets)
-        {
-            bullet.draw();
-        }
+        // Draw bullets using pool
+        bulletPool.forEachActive([](Bullet& b) {
+            b.draw();
+        });
         player.draw();
         ally.draw();
         allySpawner.draw();
@@ -272,19 +323,20 @@ inline void Game::draw()
         EndTextureMode();
         BeginTextureMode(brightDraws);
         ClearBackground(BLANK);
-        BeginShaderMode(brightFilter);
+        BeginShaderMode(shaderManager.shader(SHADER::BRIGHT_EXTRACTOR));
         DrawTexturePro(mainDrawPass.texture, {0, 0, SCREENWIDTH, SCREENHEIGHT}, {0, 0, (float)SCREENWIDTH, (float)SCREENHEIGHT}, {0, 0}, 0, WHITE);
         EndShaderMode();
         EndTextureMode();
-        SetShaderValue(blurShader, blurLocation, &val, SHADER_UNIFORM_FLOAT);
+        SetShaderValue(shaderManager.shader(SHADER::BLUR), SHADER_LOCS::BLUR_STRENGTH, &val, SHADER_UNIFORM_FLOAT);
         BeginTextureMode(blurredBrights);
         ClearBackground(BLANK);
-        BeginShaderMode(blurShader);
+        BeginShaderMode(shaderManager.shader(SHADER::BLUR));
         DrawTexturePro(brightDraws.texture, {0, 0, SCREENWIDTH, SCREENHEIGHT}, {0, 0, (float)SCREENWIDTH, (float)SCREENHEIGHT}, {0, 0}, 0, WHITE);
         EndShaderMode();
         EndTextureMode();
-        SetShaderValue(blurShader, blurLocation, &blurAmount, SHADER_UNIFORM_FLOAT);
-        BeginShaderMode(blurShader);
+        shockwaveTime += delta;
+        SetShaderValue(shaderManager.shader(SHADER::SHOCKWAVE), SHADER_LOCS::SHOCKWAVE_TIME, &shockwaveTime, SHADER_UNIFORM_FLOAT);
+        BeginShaderMode(shaderManager.shader(SHADER::SHOCKWAVE));
         DrawTexturePro(mainDrawPass.texture, {0, 0, SCREENWIDTH, -SCREENHEIGHT}, {0, 0, (float)SCREENWIDTH, (float)SCREENHEIGHT}, {0, 0}, 0, WHITE);
         EndShaderMode();
         BeginBlendMode(BLEND_ADDITIVE);
@@ -293,7 +345,7 @@ inline void Game::draw()
         drawMinimap();
         player.drawHUD();
         DrawFPS(10, 10);
-        BeginShaderMode(vignetteShader);
+        BeginShaderMode(shaderManager.shader(SHADER::VIGNETTE));
         DrawRectangle(0, 0, SCREENWIDTH, SCREENHEIGHT, WHITE);
         EndShaderMode();
         if (gameOver) {
@@ -315,10 +367,10 @@ inline void Game::unload()
     UnloadRenderTexture(blurredBrights);
     spriteManager.unload();
     soundManager.unload();
-    UnloadShader(flashShader);
-    UnloadShader(vignetteShader);
-    UnloadShader(blurShader);
-    UnloadShader(brightFilter);
+    // UnloadShader(flashShader);
+    // UnloadShader(vignetteShader);
+    // UnloadShader(blurShader);
+    // UnloadShader(brightFilter);
 }
 
 void throwGun(Vector2 position, gunType type) {
@@ -328,6 +380,11 @@ void throwGun(Vector2 position, gunType type) {
 // FIX
 void applyAreaDamage(Vector2 position, float damage, float radius) {
     slowMo(0.3f, 0.3f);
+    Vector2 screenPos = GetWorldToScreen2D(position, player.cam.cam);
+    float ratio = (float)SCREENWIDTH / (float)SCREENHEIGHT;
+    shockwavePosition = {(screenPos.x / SCREENWIDTH - 0.5f) * ratio + 0.5f,  1-screenPos.y / SCREENHEIGHT};
+    SetShaderValue(shaderManager.shader(SHADER::SHOCKWAVE), SHADER_LOCS::SHOCKWAVE_CENTRE, &shockwavePosition, SHADER_UNIFORM_VEC2);
+    shockwaveTime = 0.05;
     for (auto &&enemy : enemies) {
         if (Vector2DistanceSqr(enemy->position, position) < radius*radius) {
             float unitDmg = (1.0f - Vector2Distance(enemy->position, position) / radius);
@@ -346,8 +403,8 @@ void applyAreaDamage(Vector2 position, float damage, float radius) {
         player.cam.shakeExplosion(Vector2Distance(player.position, position));
         float distance = Vector2DistanceSqr(player.position, position);
         distance = Clamp(distance / 22500, 0, 0.8);
-        SetSoundVolume(soundManager.getSound(6), 1 - distance);
-        soundManager.playSoundWithVarPitch(6);
+        SetSoundVolume(soundManager.getSound(SOUNDS::EXPLOSION), 1 - distance);
+        soundManager.playSoundWithVarPitch(SOUNDS::EXPLOSION);
     }
     MapLoader.tileExplosion(position);
 }
@@ -389,16 +446,12 @@ inline void toggleFullscreen() {
         SCREENHEIGHT = 800;
         ToggleFullscreen();
         SetWindowSize(SCREENWIDTH, SCREENHEIGHT);
-        Vector2 res = {SCREENWIDTH, SCREENHEIGHT};
-        SetShaderValue(vignetteShader, resolutionLocation, &res, SHADER_UNIFORM_VEC2);
-        SetShaderValue(blurShader, blurResolutionLocation, &res, SHADER_UNIFORM_VEC2);
+        shaderManager.setResolution(SCREENWIDTH, SCREENHEIGHT);
     } else {
         SCREENWIDTH = GetMonitorWidth(0);
         SCREENHEIGHT = GetMonitorHeight(0);
         SetWindowSize(SCREENWIDTH, SCREENHEIGHT);
         ToggleFullscreen();
-        Vector2 res = {SCREENWIDTH, SCREENHEIGHT};
-        SetShaderValue(vignetteShader, resolutionLocation, &res, SHADER_UNIFORM_VEC2);
-        SetShaderValue(blurShader, blurResolutionLocation, &res, SHADER_UNIFORM_VEC2);
+        shaderManager.setResolution(SCREENWIDTH, SCREENHEIGHT);
     }
 }
