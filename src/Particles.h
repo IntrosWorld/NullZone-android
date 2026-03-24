@@ -20,7 +20,7 @@ public:
     Particle();
     ~Particle();
     void update();
-    void draw();
+    void draw() const;
 };
 
 Particle::Particle()
@@ -43,8 +43,7 @@ inline void Particle::update()
     }
 }
 
-inline void Particle::draw()
-{
+inline void Particle::draw() const {
     if(active) {
         float drawSize = size * scale;
         if (textureID == -1) {
@@ -80,7 +79,7 @@ class Particles {
         int maxTextureFrame = 0;
         float scale = 1;
         void update();
-        void draw();
+        void draw() const;
         void start();
 };
 
@@ -124,7 +123,7 @@ inline void Particles::update(void)
     }
 }
 
-inline void Particles::draw(void) {
+inline void Particles::draw(void) const {
     for (auto &&i : particles)
     {
         i.draw();

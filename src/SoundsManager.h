@@ -1,12 +1,12 @@
 #pragma once
 
-enum class SOUNDS { PISTOL, SMG, RIFLE, SHOTGUN, SNIPER, WALKING, EXPLOSION };
+enum class SOUNDS { PISTOL, SMG, RIFLE, SHOTGUN, SNIPER, WALKING, EXPLOSION, HIT, PICKUP, FOOT, ALT_FOOT };
 
 class SoundsManager {
 private:
-    static const int numAliases = 6;
-    static const int soundAliasCount = 5;
-    static const int numSounds = 7;
+    static const int numAliases = 10;
+    static const int soundAliasCount = 11;
+    static const int numSounds = 11;
     Sound sounds[numSounds];
     Sound soundAliases[soundAliasCount][numAliases];
     int currentPlayingAlias[soundAliasCount];
@@ -33,6 +33,10 @@ SoundsManager::SoundsManager() {
     paths[(int)SOUNDS::SNIPER] = ("audio/sniper.wav");
     paths[(int)SOUNDS::WALKING] = "audio/walking.wav";
     paths[(int)SOUNDS::EXPLOSION] = "audio/explosion.wav";
+    paths[(int)SOUNDS::HIT] = "audio/hit.wav";
+    paths[(int)SOUNDS::PICKUP] = "audio/pickup.wav";
+    paths[(int)SOUNDS::FOOT] = "audio/footstep.wav";
+    paths[(int)SOUNDS::ALT_FOOT] = "audio/footstep1.wav";
 }
 
 inline void SoundsManager::loadSounds() {
@@ -48,6 +52,7 @@ inline Sound SoundsManager::getSound(SOUNDS sound) {
 }
 
 inline void SoundsManager::playSound(int id) {
+    if (!soundEnabled) return;
     if (id < soundAliasCount)
         PlaySound(soundAliases[id][(currentPlayingAlias[id]++)%numAliases]);
     else
@@ -55,6 +60,7 @@ inline void SoundsManager::playSound(int id) {
 }
 
 inline void SoundsManager::playSoundWithVarPitch(SOUNDS sound) {
+    if (!soundEnabled) return;
     int id = (int)sound;
     float pitch = 0.9f + (float)GetRandomValue(0, 20) / 100.0f; 
     if (id < soundAliasCount) {
@@ -67,6 +73,7 @@ inline void SoundsManager::playSoundWithVarPitch(SOUNDS sound) {
 }
 
 inline void SoundsManager::playSoundWithVarPitch(int id) {
+    if (!soundEnabled) return;
     float pitch = 0.9f + (float)GetRandomValue(0, 20) / 100.0f; 
     if (id < soundAliasCount) {
         SetSoundPitch(soundAliases[id][(currentPlayingAlias[id])%numAliases], pitch);

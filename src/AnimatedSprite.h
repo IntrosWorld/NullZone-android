@@ -24,8 +24,8 @@ private:
     void play(int animID);
     void playOnce(int animID);
     void update();
-    void draw(Vector2 position);
-    void draw(Vector2 position, Color tint);
+    void draw(Vector2 position) const;
+    void draw(Vector2 position, Color tint) const;
     void refresh();
     Vector2 getSize();
 
@@ -78,7 +78,7 @@ inline void AnimatedSprite::update()
     }
 }
 
-inline void AnimatedSprite::draw(Vector2 position) {
+inline void AnimatedSprite::draw(Vector2 position) const {
     int k = 1;
     if(flipH) k = -1;
     Rectangle sourceRec = { (float)frame*swidth, (float)animationID*sheight, (float)k*swidth, (float)sheight};
@@ -107,7 +107,7 @@ inline void AnimatedSprite::debugText() {
     std::cout<<"Sprite Dimensions:"<<swidth<<"x"<<sheight<<std::endl;
 }
 
-inline void AnimatedSprite::draw(Vector2 position, Color tint) {
+inline void AnimatedSprite::draw(Vector2 position, Color tint) const {
     int k = 1;
     if(flipH) k = -1;
     Rectangle sourceRec = { (float)frame*swidth, (float)animationID*sheight, (float)k*swidth, (float)sheight};

@@ -2,6 +2,8 @@
 
 enum CollectibleType {GUN, AMMO, MEDIKIT, CHARGE};
 
+extern InputManager input;
+
 class Collectible
 {
 private:
@@ -71,7 +73,7 @@ inline void Collectible::loadData(CollectibleType t, int k)
 
 inline void Collectible::draw()
 {
-    if (!CheckCollisionPointRec(position, player.cam.getViewRect())) return;
+    if (!CheckCollisionPointRec(position, player->cam.getViewRect())) return;
     animTimer += delta;
     if (animTimer > 2) animTimer = 0;
     Rectangle dstRect = {position.x, position.y, spriteRect.width*drawScale, spriteRect.height*drawScale};
@@ -79,7 +81,7 @@ inline void Collectible::draw()
     DrawTexturePro(spriteManager.sprite(sprite), spriteRect, dstRect, origin, 0, Fade(BLACK, 0.5));
     dstRect.y += -10.0f + 5.0f*sin(2 * animTimer/2.0f * PI);
     DrawTexturePro(spriteManager.sprite(sprite), spriteRect, dstRect, origin, 0, WHITE);
-    if (Vector2DistanceSqr(position, player.position) < 400*(drawScale*drawScale))
+    if (Vector2DistanceSqr(position, player->position) < 400*(drawScale*drawScale))
     {
         if (type == GUN) {
             hudActive = true;
@@ -87,24 +89,25 @@ inline void Collectible::draw()
         int w = 7;
         DrawRectangleLines(position.x - w, position.y + spriteRect.height + 10, 2*w, 2*w, WHITE);
         DrawText("F", position.x - MeasureText("F", 10) / 2, position.y + spriteRect.height + 10 + (2*w - 10) / 2, 10, WHITE);
-        if (IsKeyPressed(KEY_F)) {
+        if (input.getButton("PickUp", BUTTON_STATE::PRESSED)) {
+            soundManager.playSoundWithVarPitch(SOUNDS::PICKUP);
             active = false;
             switch (type) {
             case GUN: {
-                player.gun = Gun(gType);
+                player->gun = Gun(gType);
                 float scope = GunData[(int)gType - 1].scope;
-                player.cam.setZoom(scope);
+                player->cam.setZoom(scope);
                 break;
             }
             case AMMO:
-                player.gun.ammoPickup();
+                player->gun.ammoPickup();
                 break;
             case MEDIKIT:
-                player.health += healAmount;
-                if (player.health > 100) player.health = 100;
+                player->health += healAmount;
+                if (player->health > 100) player->health = 100;
                 break;
             case CHARGE:
-                player.charges++;
+                player->charges++;
                 break;
             default:
                 break;
@@ -119,6 +122,6 @@ inline void Collectible::drawHUD() {
     if (!hudActive) return;
     int txtLen = MeasureText(gunNames[(int)gType].c_str(), 20);
     int x = SCREENWIDTH - txtLen - 30;
-    DrawRectangle(x, 10, txtLen + 20, 30, foregroundColour);
-    DrawText(gunNames[(int)gType].c_str(), x + 10, 15, 20, backgroundColour);
+    DrawRectangle(x, 60, txtLen + 20, 30, foregroundColour);
+    DrawText(gunNames[(int)gType].c_str(), x + 10, 65, 20, backgroundColour);
 }

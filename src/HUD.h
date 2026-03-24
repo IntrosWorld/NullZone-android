@@ -83,5 +83,8 @@ inline void HUD::draw() {
 }
 
 inline void HUD::drawReloadingEffect(float progress) {
-    //DrawRectangle(GunRect.x + 5, GunRect.y + 5, (GunRect.width - 10) * progress, GunRect.height - 10, Fade(foregroundColour2, 0.9));
+    if (progress < 0.8)
+        DrawRectangle(GunRect.x + 2, GunRect.y + 2, (GunRect.width - 4) * progress / 0.8, GunRect.height - 4, Fade(WHITE, 0.9));
+    else 
+        DrawRectangle(GunRect.x + 2, GunRect.y + 2, (GunRect.width - 4), GunRect.height - 4, Fade(WHITE, 0.9 - 0.9 * (progress - 0.8) / 0.2));
 }

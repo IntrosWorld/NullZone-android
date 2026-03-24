@@ -12,19 +12,22 @@ enum class SHADER {
     VIGNETTE,
     BRIGHT_EXTRACTOR,
     BLUR,
-    SHOCKWAVE
+    SHOCKWAVE,
+    GRID
 };
 
 namespace SHADER_LOCS {
     int BLUR_STRENGTH;
     int SHOCKWAVE_TIME;
     int SHOCKWAVE_CENTRE;
+    int GRID_CENTRE;
+    int GRID_TIME;
 }
 
 
 class ShaderManager {
 private:
-    static const int numShaders = 5;
+    static const int numShaders = 6;
     std::thread loadingThread;
     std::string paths[numShaders];
     Shader shaders[numShaders];
@@ -35,7 +38,7 @@ public:
     std::atomic<float> unitLoaded = 0;
     ShaderManager();
     ~ShaderManager();
-    Shader shader(SHADER shader);
+    Shader shader(SHADER shader) const;
     void loadShader();
     void unload();
     void setup();
@@ -48,6 +51,8 @@ inline ShaderManager::ShaderManager() {
     paths[(int)SHADER::BRIGHT_EXTRACTOR] = "shaders/brightExtractor.glsl";
     paths[(int)SHADER::FLASH] = "shaders/flash.glsl";
     paths[(int)SHADER::SHOCKWAVE] = "shaders/shockwave.glsl";
+    paths[(int)SHADER::GRID] = "shaders/grid.glsl";
+    
     i = 0;
 }
 
@@ -67,7 +72,7 @@ inline void ShaderManager::loadShader() {
     if (i == numShaders) isLoading = false;
 }
 
-inline Shader ShaderManager::shader(SHADER shader) {
+inline Shader ShaderManager::shader(SHADER shader) const {
     return shaders[(int)shader];
 }
 
@@ -86,6 +91,8 @@ inline void ShaderManager::setup() {
     SHADER_LOCS::BLUR_STRENGTH = GetShaderLocation(shader(SHADER::BLUR), "strength");
     SHADER_LOCS::SHOCKWAVE_CENTRE = GetShaderLocation(shader(SHADER::SHOCKWAVE), "shockwaveCenter");
     SHADER_LOCS::SHOCKWAVE_TIME = GetShaderLocation(shader(SHADER::SHOCKWAVE), "time");
+    SHADER_LOCS::GRID_CENTRE = GetShaderLocation(shader(SHADER::GRID), "centre");
+    SHADER_LOCS::GRID_TIME = GetShaderLocation(shader(SHADER::GRID), "time");
 }
 
 inline void ShaderManager::setResolution(int width, int height) {
@@ -94,4 +101,6 @@ inline void ShaderManager::setResolution(int width, int height) {
     SetShaderValue(shader(SHADER::BLUR), resLoc, &res, SHADER_UNIFORM_VEC2);
     resLoc = GetShaderLocation(shader(SHADER::SHOCKWAVE), "resolution");
     SetShaderValue(shader(SHADER::SHOCKWAVE), resLoc, &res, SHADER_UNIFORM_VEC2);
+    resLoc = GetShaderLocation(shader(SHADER::GRID), "resolution");
+    SetShaderValue(shader(SHADER::GRID), resLoc, &res, SHADER_UNIFORM_VEC2);
 }

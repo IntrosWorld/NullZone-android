@@ -13,8 +13,6 @@ class ShooterEnemy: public Enemy {
         float reactionTime = GetRandomValue(0, 100) * 0.8f * 0.01f + 0.2f;
         float range = GetRandomValue(200, 400);
         float timeSinceInSight = 0;
-
-        Vector2 wallRepulsion = { 0 };
     public:
         Vector2 target = Vector2Zero();
         Vector2 moveTarget = Vector2Zero();
@@ -31,18 +29,20 @@ class ShooterEnemy: public Enemy {
             sprite.refresh();
             range = gun.range;
             sprite.scale = 5;
+            colliderOffset = {20.0f, 40.0f};
+            PHYSICS_HANDLE_WALL_REPULSION = true;
             gun.update({position.x + GetRandomValue(-100, 100), position.y + GetRandomValue(-100, 100)}, position);
         }
 
-        void update() {
-            if (health < 0 && !dead) {
+        void update(float delta) {
+            if (health < 0 && isAlive) {
                 sprite.playOnce(2);
                 return;
             }
             if (gun.bulletsIn == 0) gun.reload();
             switch (state) {
                 case IDLE:
-                    if (Vector2DistanceSqr(position, player.position) < 640000 && MapLoader.rayCast(position, player.position)) {
+                    if (Vector2DistanceSqr(position, player->position) < 640000 && MapLoader.rayCast(position, player->position)) {
                         state = CHASING;
                     }
                     if (GetRandomValue(1, 100) < 5) {
@@ -52,29 +52,29 @@ class ShooterEnemy: public Enemy {
                     moveTarget = position;
                     break;
                 case CHASING: {
-                    playerInSight = MapLoader.rayCast(position, player.position);
+                    playerInSight = MapLoader.rayCast(position, player->position);
                     foundBreadCrumb = false;
                     if (playerInSight) {
-                        if (Vector2DistanceSqr(position, player.position) <= range*range) {
+                        if (Vector2DistanceSqr(position, player->position) <= range*range) {
                             moveTarget = position;
                         } else {
-                            moveTarget = player.position;
+                            moveTarget = player->position;
                         }
-                        target = player.position;
+                        target = player->position;
                     } else {
                         float minCost = 0;
                         int bestID = 0;
-                        for(int i = 0; i < (int)player.breadCrumbs.size(); i++) {
-                            if (!(MapLoader.rayCast(position, player.breadCrumbs[i].position))) continue;
-                            float dis = Vector2DistanceSqr(position, player.breadCrumbs[i].position);
-                            float plrDis = Vector2DistanceSqr(player.breadCrumbs[i].position, player.position);
+                        for(int i = 0; i < (int)player->breadCrumbs.size(); i++) {
+                            if (!(MapLoader.rayCast(position, player->breadCrumbs[i].position))) continue;
+                            float dis = Vector2DistanceSqr(position, player->breadCrumbs[i].position);
+                            float plrDis = Vector2DistanceSqr(player->breadCrumbs[i].position, player->position);
                             float cost = dis + plrDis;
                             if (minCost == 0) minCost = cost;
                             else if (cost > minCost) continue;
                             foundBreadCrumb = true;
                             bestID = i;
                         }
-                        moveTarget = player.breadCrumbs[bestID].position;
+                        moveTarget = player->breadCrumbs[bestID].position;
                         if (!foundBreadCrumb) {
                             state = IDLE;
                         }
@@ -111,7 +111,7 @@ class ShooterEnemy: public Enemy {
                         }
                         moveTarget = patrolPoint;
 
-                        if (Vector2DistanceSqr(position, player.position) < 640000 && MapLoader.rayCast(position, player.position)) {
+                        if (Vector2DistanceSqr(position, player->position) < 640000 && MapLoader.rayCast(position, player->position)) {
                             state = CHASING;
                         }
 
@@ -131,23 +131,14 @@ class ShooterEnemy: public Enemy {
             else if (target.x > position.x) sprite.flipH = false;
             else if (target.x < position.x) sprite.flipH = true;
 
-            if (!dead){
+            if (isAlive){
                 if (Vector2LengthSqr(velocity)) sprite.play(1);
                 else sprite.play(0);
             }
 
-            velocity = Vector2Add(velocity, knockback);
-
-            velocity = Vector2Add(velocity, Vector2Scale(wallRepulsion, 10));
-            collider = Rectangle{position.x - 20, position.y - 40, size.x, size.y};
-            CollisionInfo info = MapLoader.checkCollisionsInfo(collider, velocity);
-            collider = info.finalCollider;
-            wallRepulsion = info.repulsiveDirection;
-
-            position = Vector2{collider.x + 20, collider.y + 40};
             gun.update((playerInSight) ? target : moveTarget, Vector2{position.x, position.y});
             if (playerInSight) {
-                if (timeSinceInSight > reactionTime && Vector2DistanceSqr(position, player.position) <= range*range) {
+                if (timeSinceInSight > reactionTime && Vector2DistanceSqr(position, player->position) <= range*range) {
                     gun.fire(true);
                 } else {
                     timeSinceInSight += delta;
@@ -155,11 +146,12 @@ class ShooterEnemy: public Enemy {
             } else {
                 timeSinceInSight = std::max(timeSinceInSight - delta, 0.0f);
             }
+
+            Enemy::update(delta);
             sprite.update();
-            baseUpdate();
         }
 
-        void draw() {
+        void draw() const override {
             sprite.draw(position);
             if (justHit) {
                 sprite.draw(position, WHITE);
@@ -168,12 +160,12 @@ class ShooterEnemy: public Enemy {
             if (DEBUG) {
                 DrawCircleV(patrolPoint, 5, RED);
                 DrawCircleV(moveTarget, 10, GREEN);
-                DrawLineV(position, Vector2Add(position, wallRepulsion), WHITE);
-                DrawText(TextFormat("%.2f %.2f\n%f", timeSinceInSight, reactionTime, Vector2Distance(position, player.position)), position.x, position.y, 10, WHITE);
+                DrawLineV(position, Vector2Add(position, repulsion), WHITE);
+                DrawText(TextFormat("%.2f %.2f\n%f", timeSinceInSight, reactionTime, Vector2Distance(position, player->position)), position.x, position.y, 10, WHITE);
             }
         }
 
-        void death() {
+        void death() override {
             state = DEAD;
             sprite.playOnce(2);
             throwGun(Vector2Add(position, Vector2Scale(Vector2Rotate(Vector2{1, 0}, GetRandomValue(0, 628) / 100.0), 30)), gun.type);

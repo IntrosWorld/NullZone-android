@@ -21,7 +21,9 @@ void slowMo(float time, float factor);
 void drawMinimap();
 void drawGameOverScreen();
 void toggleFullscreen();
-void drawShaderLoading();
+void drawTimer();
+void drawPauseMenu();
+Rectangle getTextureRect(const Texture& tex);
 
 // Shader references
 // Shader flashShader;
@@ -31,9 +33,11 @@ void drawShaderLoading();
 // Shader shockwaveShader;
 
 // Game systems
+#include "math.h"
 #include "camera.h"
 #include "SpritesManager.h"
 #include "ShaderManager.h"
+#include "InputManager.h"
 #include "Particles.h"
 #include "SoundsManager.h"
 #include "AnimatedSprite.h"
@@ -43,6 +47,8 @@ void drawShaderLoading();
 #include "HUD.h"
 #include "Bullet.h"
 #include "pool.h"
+#include "Entity.h"
+#include "EntityManager.h"
 #include "Player.h"
 #include "Enemy.h"
 
@@ -65,29 +71,31 @@ inline Bullet* gunSpawnBullet(int type, float angle, Vector2 position, bool isEn
     return g_bulletPool ? g_bulletPool->spawn(type, angle, position, isEnemy, damage, range) : nullptr;
 }
 
+// Global game managers
+SpritesManager spriteManager;
+SoundsManager soundManager;
+ShaderManager shaderManager;
+EntityManager entityManager;
+InputManager input;
+mapLoader MapLoader = mapLoader();
+
 #include "Ally.h"
 #include "Collectible.h"
 #include "Menu.h"
 #include "LevelMaker.h"
 
-// Global game managers
-SpritesManager spriteManager;
-SoundsManager soundManager;
-ShaderManager shaderManager;
-mapLoader MapLoader = mapLoader();
-
-// Game entities - using pools
 std::vector<Collectible> collectibles;
 
-// Ally system
-Ally ally = Ally({0, 0}, WeaponConfig::Type::SMG);
 AllySpawner allySpawner = AllySpawner();
 
 Explosives explosives;
 
-Player player;
+Player* player = nullptr;
 
 enum screens {LOADING, MAIN, LEVELSELECT, LEVELMAKER, GAME};
+void startTransition(screens _nextScene);
+void drawTransition();
+void updateTransition();
 
 screens currentScene = LOADING;
 
@@ -97,16 +105,17 @@ LevelMaker lvlMaker;
 float slowMoTimer = 0;
 float slowMoFactor = 0.5;
 float percentLoaded = 0.0f;
+float levelTimer = 0;
+const float levelTime = 300;
 bool gameWon = false;
 bool gameOver = false;
+bool paused = false;
 
-// int resolutionLocation = 0;
-// int blurResolutionLocation = 0;
-// int blurLocation = 0;
-// int timeLoc = 0;
-// int shockwaveCentreLoc = 0;
-
-float blurAmount = 0;
+bool isTransitioning = false;
+bool transitionSceneChanged = false;
+float transitionTimer = 0.0f;
+float transitionTime = 0.5f;
+screens nextScene = LOADING;
 
 RenderTexture2D minimap;
 RenderTexture2D mainDrawPass;
@@ -115,6 +124,7 @@ RenderTexture2D blurredBrights;
 
 float val = 4;
 float shockwaveTime = 1;
+float gridTimer = 0;
 Vector2 shockwavePosition = Vector2Zero();
 
 class Game {
@@ -133,24 +143,6 @@ public:
 inline void Game::init() {
     spriteManager.loadSprites();
     soundManager.loadSounds();
-    // shaderManager.loadShaders();
-    // flashShader = LoadShader(0, "shaders/flash.glsl");
-    // vignetteShader = LoadShader(0, "shaders/vignette.glsl");
-    // blurShader = LoadShader(0, "shaders/blur.glsl");
-    // brightFilter = LoadShader(0, "shaders/brightExtractor.glsl");
-    // shockwaveShader = LoadShader(0, "shaders/shockwave.glsl");
-    // blurLocation = GetShaderLocation(blurShader, "strength");
-    // timeLoc = GetShaderLocation(shockwaveShader, "time");
-    // shockwaveCentreLoc = GetShaderLocation(shockwaveShader, "shockwaveCenter");
-    // int resLoc = GetShaderLocation(blurShader, "resolution");
-    // Vector2 res = { (float)SCREENWIDTH, (float)SCREENHEIGHT };
-    // SetShaderValue(blurShader, resLoc, &res, SHADER_UNIFORM_VEC2);
-    // resLoc = GetShaderLocation(shockwaveShader, "resolution");
-    // SetShaderValue(shockwaveShader, resLoc, &res, SHADER_UNIFORM_VEC2);
-    // res = { (float)SCREENWIDTH, (float)SCREENHEIGHT };
-    // resolutionLocation = GetShaderLocation(vignetteShader, "resolution");
-    // blurResolutionLocation = GetShaderLocation(blurShader, "resolution");
-    // // toggleFullscreen();
     mainDrawPass = LoadRenderTexture(SCREENWIDTH, SCREENHEIGHT);
     brightDraws = LoadRenderTexture(SCREENWIDTH, SCREENHEIGHT);
     blurredBrights = LoadRenderTexture(SCREENWIDTH, SCREENHEIGHT);
@@ -163,20 +155,19 @@ inline void Game::init() {
 inline void Game::loadLevel(int level) {
     mapData dat = MapLoader.generateLevel(level);
     printf("Loading seed: %d\n", level);
-    player = Player();
-    player.init();
-    player.position = dat.playerPosition;
+    player = entityManager.create<Player>();
+    player->init();
+    player->position = dat.playerPosition;
     printf("Loading Player at %.2f %.2f\n", dat.playerPosition.x, dat.playerPosition.y);
-    player.cam.cam.target = dat.playerPosition;
-    player.cam.cam.offset = { SCREENWIDTH/2.0f, SCREENHEIGHT/2.0f };
-    player.cam.cam.zoom   = 1.0f;
+    player->cam.cam.target = dat.playerPosition;
+    player->cam.cam.offset = { SCREENWIDTH/2.0f, SCREENHEIGHT/2.0f };
+    player->cam.cam.zoom   = 1.0f;
     drawRect = {0, 0, 0, 0};
-    ally = Ally(player.position, (WeaponConfig::Type)GetRandomValue(1, 5));
     printf("Placing enemies\n");
     for (int i = 0; i < dat.numEnemySpawnPositions; i++) {
-        if (dat.enemyTypes[i] == 1) enemies.push_back(std::make_unique<ShooterEnemy>(dat.enemySpawnPositions[i], (WeaponConfig::Type)GetRandomValue(1, 6)));
-        else if (dat.enemyTypes[i] == 2) enemies.push_back(std::make_unique<BoomEnemy>(dat.enemySpawnPositions[i]));
-        else enemies.push_back(std::make_unique<WalkerEnemy>(dat.enemySpawnPositions[i]));
+        if (dat.enemyTypes[i] == 1) entityManager.create<ShooterEnemy>(dat.enemySpawnPositions[i], (WeaponConfig::Type)GetRandomValue(1, 6));
+        else if (dat.enemyTypes[i] == 2) entityManager.create<BoomEnemy>(dat.enemySpawnPositions[i]);
+        else entityManager.create<WalkerEnemy>(dat.enemySpawnPositions[i]);
     }
     allySpawner.position = dat.enemySpawnPositions[0];
     printf("Placing Collectibles\n");
@@ -185,6 +176,8 @@ inline void Game::loadLevel(int level) {
     }
     minimap = dat.minimap;
     allySpawner.init();
+    levelTimer = levelTime;
+    paused = false;
 }
 
 inline void Game::update()
@@ -198,19 +191,23 @@ inline void Game::update()
         reqDelta = GetFrameTime();
     }
     delta = reqDelta;
+    if (isTransitioning) updateTransition();
 
     switch (currentScene)
     {
     case LOADING:
         if (!spriteManager.isLoading && !soundManager.isLoading && !shaderManager.isLoading) {
-            spriteManager.setup();
-            currentScene = MAIN;
-            player.init();
-            shaderManager.setup();
-            shaderManager.setResolution(SCREENWIDTH, SCREENHEIGHT);
+            if (!isTransitioning) {
+                spriteManager.setup();
+                shaderManager.setup();
+                shaderManager.setResolution(SCREENWIDTH, SCREENHEIGHT);
+            }
+            startTransition(MAIN);
         }
         break;
     case MAIN:
+        gridTimer += GetFrameTime();
+        SetShaderValue(shaderManager.shader(SHADER::GRID), SHADER_LOCS::GRID_TIME, &gridTimer, SHADER_UNIFORM_FLOAT);
         if (IsKeyPressed(KEY_ENTER)) {
             lvlMaker.newLevel();
             currentScene = LEVELMAKER;
@@ -219,36 +216,33 @@ inline void Game::update()
     case LEVELSELECT:
         break;
     case GAME:
-        if (player.dead) {
+        if (input.getButton("Pause", BUTTON_STATE::PRESSED)) {
+            paused = !paused;
+            if (paused) ShowCursor();
+            else HideCursor();
+        }
+        if (!player->isAlive) {
             gameOver = true;
             ShowCursor();
         }
-        player.update();
-        blurAmount = Clamp(player.cam.getTrauma() * 5 + player.visionBlur, 0, 2.0);
-        allySpawner.update();
-        ally.update();
-        for (auto &&enemy : enemies) {
-            enemy->update();
+        if (!paused) {
+            allySpawner.update();
+            entityManager.update(delta);
+            bulletPool.forEachActive([](Bullet& b) {
+                b.update();
+            });
+            explosives.update();
+            if (!gameOver) levelTimer -= delta;
         }
-        gameWon = enemies.size() == 0;
+        gameWon = entityManager.getEnemyCount() == 0;
+        printf("%d\n", entityManager.getEnemyCount());
         if (gameWon) {
             gameOver = true;
             ShowCursor();
         }
-        for (auto it = enemies.begin(); it != enemies.end();) {
-            if (!(*it)->active) {
-                it = enemies.erase(it);
-            } else {
-                ++ it;
-            }
-        }
-        // Update bullets using pool - no erase needed
-        bulletPool.forEachActive([](Bullet& b) {
-            b.update();
-        });
-        explosives.update();
         overworldParticles.update();
-        drawRect = player.cam.getViewRect();
+        drawRect = player->cam.getViewRect();
+        if (levelTimer <= 0) gameOver = true;
         break;
     case LEVELMAKER:
         lvlMaker.update();
@@ -261,51 +255,59 @@ inline void Game::update()
 
 inline void Game::draw()
 {
+    ClearBackground(BLACK);
     switch (currentScene) {
     case LOADING:
         if (shaderManager.isLoading)
             shaderManager.loadShader();
         percentLoaded = static_cast<float>(spriteManager.unitLoaded + soundManager.unitLoaded + shaderManager.unitLoaded) * 100.0f / 3.0f;
-        DrawRectangle(0, 0, percentLoaded*SCREENWIDTH/100, SCREENHEIGHT, Fade(foregroundColour, 0.1));
+        // DrawRectangle(0, 0, percentLoaded*SCREENWIDTH/100, SCREENHEIGHT, Fade(foregroundColour, 0.1));
+        drawBar({SCREENWIDTH / 2 - 100, SCREENHEIGHT - 60, 200, 20}, percentLoaded / 100);
         drawMenuBackground("LOADING");
         DrawText(TextFormat("%.0f", percentLoaded), SCREENWIDTH/2 - MeasureText(TextFormat("%.0f", percentLoaded), 30)/2, SCREENHEIGHT/2 - 15, 30, foregroundColour);
         break;
     case MAIN:
-        drawMenuBackground("NULLZONE");
-        if(drawButton({SCREENWIDTH - 120.0f, SCREENHEIGHT - 120.0f, 100, 100}, "START", 20, foregroundColour)) currentScene = LEVELSELECT;
+        {
+            Vector2 pos = GetMousePosition();
+            pos.y = SCREENHEIGHT-pos.y;
+            BeginBlendMode(BLEND_ALPHA);
+            SetShaderValue(shaderManager.shader(SHADER::GRID), SHADER_LOCS::GRID_CENTRE, &pos, SHADER_UNIFORM_VEC2);
+            BeginShaderMode(shaderManager.shader(SHADER::GRID));
+            DrawRectangle(0, 0, SCREENWIDTH, SCREENHEIGHT, WHITE);
+            EndShaderMode();
+            EndBlendMode();
+        }
+        
+        DrawRectangle(0, 0, SCREENWIDTH, SCREENHEIGHT, Fade(BLACK, 0.1));
+        drawMenuBackground("NULLZONE", false);
+        if(drawButton({SCREENWIDTH - 120.0f, SCREENHEIGHT - 120.0f, 100, 100}, "START", 20, foregroundColour)) startTransition(LEVELSELECT);
         break;
     case LEVELSELECT: {
             drawMenuBackground("SELECT LEVEL");
             int width = MeasureText("Press ENTER to play random seed", 20);
             DrawText("Press ENTER to play random seed", SCREENWIDTH / 2 - width / 2, SCREENHEIGHT - 30, 20, WHITE);
-            int lvl = drawLevelButtons(Rectangle{450, SCREENHEIGHT / 2.0f - 110.0f, 800, 400}, 10);
+            int lvl = drawLevelButtons(Rectangle{SCREENWIDTH / 2 - 400.0f, SCREENHEIGHT / 2.0f - 200.0f, 800, 400}, 64, 8);
             if (IsKeyPressed(KEY_ENTER)) lvl = GetRandomValue(100, 1000);
-            if (lvl != -1) {
+            if (lvl != -1 && !isTransitioning) {
                 collectibles.clear();
-                enemies.clear();
+                entityManager.reset();
                 loadLevel(lvl);
                 gameOver = false;
                 gameWon = false;
-                currentScene = GAME;
+                startTransition(GAME);
                 HideCursor();
             }
             break;
         }
     case GAME:
         BeginTextureMode(mainDrawPass);
-        BeginMode2D(player.cam.cam);
+        BeginMode2D(player->cam.cam);
         MapLoader.draw(drawRect);
-        // Draw bullets using pool
         bulletPool.forEachActive([](Bullet& b) {
             b.draw();
         });
-        player.draw();
-        ally.draw();
         allySpawner.draw();
-        for (auto &&enemy : enemies) {
-            if (!CheckCollisionPointRec(enemy->position, drawRect)) continue;
-            enemy->draw();
-        }
+        entityManager.draw();
         explosives.draw();
         collectibles.erase(
             std::remove_if(collectibles.begin(), collectibles.end(), [](auto& collectible) {
@@ -324,38 +326,44 @@ inline void Game::draw()
         BeginTextureMode(brightDraws);
         ClearBackground(BLANK);
         BeginShaderMode(shaderManager.shader(SHADER::BRIGHT_EXTRACTOR));
-        DrawTexturePro(mainDrawPass.texture, {0, 0, SCREENWIDTH, SCREENHEIGHT}, {0, 0, (float)SCREENWIDTH, (float)SCREENHEIGHT}, {0, 0}, 0, WHITE);
+        DrawTexturePro(mainDrawPass.texture, getTextureRect(mainDrawPass.texture), {0, 0, (float)SCREENWIDTH, (float)SCREENHEIGHT}, {0, 0}, 0, WHITE);
         EndShaderMode();
         EndTextureMode();
         SetShaderValue(shaderManager.shader(SHADER::BLUR), SHADER_LOCS::BLUR_STRENGTH, &val, SHADER_UNIFORM_FLOAT);
         BeginTextureMode(blurredBrights);
         ClearBackground(BLANK);
         BeginShaderMode(shaderManager.shader(SHADER::BLUR));
-        DrawTexturePro(brightDraws.texture, {0, 0, SCREENWIDTH, SCREENHEIGHT}, {0, 0, (float)SCREENWIDTH, (float)SCREENHEIGHT}, {0, 0}, 0, WHITE);
+        DrawTexturePro(brightDraws.texture, getTextureRect(brightDraws.texture), {0, 0, (float)SCREENWIDTH, (float)SCREENHEIGHT}, {0, 0}, 0, WHITE);
         EndShaderMode();
         EndTextureMode();
         shockwaveTime += delta;
         SetShaderValue(shaderManager.shader(SHADER::SHOCKWAVE), SHADER_LOCS::SHOCKWAVE_TIME, &shockwaveTime, SHADER_UNIFORM_FLOAT);
         BeginShaderMode(shaderManager.shader(SHADER::SHOCKWAVE));
+        ClearBackground(BLACK);
         DrawTexturePro(mainDrawPass.texture, {0, 0, SCREENWIDTH, -SCREENHEIGHT}, {0, 0, (float)SCREENWIDTH, (float)SCREENHEIGHT}, {0, 0}, 0, WHITE);
         EndShaderMode();
         BeginBlendMode(BLEND_ADDITIVE);
         DrawTexturePro(blurredBrights.texture, {0, 0, blurredBrights.texture.width, -blurredBrights.texture.height}, {0, 0, (float)SCREENWIDTH, (float)SCREENHEIGHT}, {0, 0}, 0, Fade(WHITE, 0.9));
         EndBlendMode();
         drawMinimap();
-        player.drawHUD();
+        player->drawHUD();
         DrawFPS(10, 10);
+        drawTimer();
         BeginShaderMode(shaderManager.shader(SHADER::VIGNETTE));
         DrawRectangle(0, 0, SCREENWIDTH, SCREENHEIGHT, WHITE);
         EndShaderMode();
         if (gameOver) {
             drawGameOverScreen();
         }
+        if (paused) {
+            drawPauseMenu();
+        }
         break;
     case LEVELMAKER:
         lvlMaker.draw();
         break;
     }
+    if (isTransitioning) drawTransition();
 }
 
 inline void Game::unload()
@@ -365,47 +373,39 @@ inline void Game::unload()
     UnloadRenderTexture(mainDrawPass);
     UnloadRenderTexture(brightDraws);
     UnloadRenderTexture(blurredBrights);
+    entityManager.reset();
     spriteManager.unload();
     soundManager.unload();
-    // UnloadShader(flashShader);
-    // UnloadShader(vignetteShader);
-    // UnloadShader(blurShader);
-    // UnloadShader(brightFilter);
 }
 
 void throwGun(Vector2 position, gunType type) {
     collectibles.push_back(Collectible(GUN, (int)type, position));
 }
 
-// FIX
 void applyAreaDamage(Vector2 position, float damage, float radius) {
     slowMo(0.3f, 0.3f);
-    Vector2 screenPos = GetWorldToScreen2D(position, player.cam.cam);
+    Vector2 screenPos = GetWorldToScreen2D(position, player->cam.cam);
     float ratio = (float)SCREENWIDTH / (float)SCREENHEIGHT;
     shockwavePosition = {(screenPos.x / SCREENWIDTH - 0.5f) * ratio + 0.5f,  1-screenPos.y / SCREENHEIGHT};
     SetShaderValue(shaderManager.shader(SHADER::SHOCKWAVE), SHADER_LOCS::SHOCKWAVE_CENTRE, &shockwavePosition, SHADER_UNIFORM_VEC2);
     shockwaveTime = 0.05;
-    for (auto &&enemy : enemies) {
-        if (Vector2DistanceSqr(enemy->position, position) < radius*radius) {
-            float unitDmg = (1.0f - Vector2Distance(enemy->position, position) / radius);
-            Vector2 dir = Vector2Subtract(enemy->position, position);
+    entityManager.forEachActive([position, damage, radius](Entity& e) {
+        if (Vector2DistanceSqr(e.position, position) < radius*radius) {
+            float unitDmg = (1.0f - Vector2Distance(e.position, position) / radius);
+            Vector2 dir = Vector2Subtract(e.position, position);
             dir = Vector2Normalize(dir);
-            enemy->applyDamage(unitDmg*damage, dir, unitDmg);
+            e.takeKnockDamage(unitDmg*damage, dir);
         }
-    }
-    if (Vector2DistanceSqr(player.position, position) < radius*radius) {
-        float unitDmg = (1.0f - Vector2Distance(player.position, position) / radius);
-        Vector2 dir = Vector2Subtract(player.position, position);
-        dir = Vector2Normalize(dir);
-        player.applyDamage(unitDmg * damage, dir);
-    }
-    if (Vector2DistanceSqr(player.position, position) < 25*radius*radius) {
-        player.cam.shakeExplosion(Vector2Distance(player.position, position));
-        float distance = Vector2DistanceSqr(player.position, position);
+    });
+    
+    if (Vector2DistanceSqr(player->position, position) < 25*radius*radius) {
+        player->cam.shakeExplosion(Vector2Distance(player->position, position));
+        float distance = Vector2DistanceSqr(player->position, position);
         distance = Clamp(distance / 22500, 0, 0.8);
         SetSoundVolume(soundManager.getSound(SOUNDS::EXPLOSION), 1 - distance);
         soundManager.playSoundWithVarPitch(SOUNDS::EXPLOSION);
     }
+
     MapLoader.tileExplosion(position);
 }
 
@@ -416,10 +416,10 @@ void slowMo(float time, float factor) {
 
 void drawMinimap() {
     DrawRectangleLines(10, SCREENHEIGHT - 110, 100, 100, WHITE);
-    float startX = std::max(0.0f, player.position.x / tileDrawSize - 8);
-    float startY = std::max(0.0f, player.position.y / tileDrawSize - 8);
-    float endX = std::min(100.0f, player.position.x / tileDrawSize + 8);
-    float endY = std::min(100.0f, player.position.y / tileDrawSize + 8);
+    float startX = std::max(0.0f, player->position.x / tileDrawSize - 8);
+    float startY = std::max(0.0f, player->position.y / tileDrawSize - 8);
+    float endX = std::min(100.0f, player->position.x / tileDrawSize + 8);
+    float endY = std::min(100.0f, player->position.y / tileDrawSize + 8);
     Rectangle srcRec = {startX, minimap.texture.height - endY, endX - startX,  - (endY - startY)};
     Rectangle dstRec = {15, SCREENHEIGHT - 105.0f, 90, 90};
     DrawTexturePro(minimap.texture, srcRec, dstRec, Vector2Zero(), 0, WHITE);
@@ -435,8 +435,39 @@ void drawGameOverScreen() {
         DrawText("GAME OVER", SCREENWIDTH/2 - MeasureText("GAME OVER", 60)/2, SCREENHEIGHT/2 - 70, 60, foregroundColour);
         DrawText("Press E to retry", SCREENWIDTH/2 - MeasureText("Press E to retry", 30)/2, SCREENHEIGHT/2, 30, WHITE);
     }
-    if (IsKeyPressed(KEY_E)) {
-        currentScene = LEVELSELECT;
+    if (input.getButton("Retry", BUTTON_STATE::RELEASED)) {
+        startTransition(LEVELSELECT);
+    }
+}
+
+void startTransition(screens _nextScene) {
+    if (isTransitioning) return;
+    nextScene = _nextScene;
+    isTransitioning = true;
+    transitionSceneChanged = false;
+    transitionTimer = 0.0f;
+}
+
+void updateTransition() {
+    transitionTimer += GetFrameTime();
+    if (!transitionSceneChanged && transitionTimer / transitionTime >= 0.5f) {
+        currentScene = nextScene;
+        transitionSceneChanged = true;
+    } 
+    if (transitionTimer / transitionTime >= 1) isTransitioning = false;
+}
+
+void drawTransition() {
+    float t = transitionTimer / transitionTime;
+    
+    if (t < 0.5f) {
+        DrawRectangle(SCREENWIDTH*(sin(PI * t - 0.2) - 1), 0, SCREENWIDTH, SCREENHEIGHT, foregroundColour2);
+        DrawRectangle(SCREENWIDTH*(sin(PI * t - 0.1) - 1), 0, SCREENWIDTH, SCREENHEIGHT, foregroundColour);
+        DrawRectangle(SCREENWIDTH*(sin(PI * t) - 1), 0, SCREENWIDTH, SCREENHEIGHT, backgroundColour2);
+    } else {
+        DrawRectangle(SCREENWIDTH*(sin(PI * (t - 0.5f))), 0, SCREENWIDTH, SCREENHEIGHT, foregroundColour2);
+        DrawRectangle(SCREENWIDTH*(sin(PI * (t - 0.5f) + 0.1)), 0, SCREENWIDTH, SCREENHEIGHT, foregroundColour);
+        DrawRectangle(SCREENWIDTH*(sin(PI * (t - 0.5f) + 0.2)), 0, SCREENWIDTH, SCREENHEIGHT, backgroundColour2);
     }
 }
 
@@ -454,4 +485,39 @@ inline void toggleFullscreen() {
         ToggleFullscreen();
         shaderManager.setResolution(SCREENWIDTH, SCREENHEIGHT);
     }
+}
+
+Rectangle getTextureRect(const Texture& tex) {
+    return {0, 0, (float)tex.width, -(float)tex.height};
+}
+
+void drawPauseMenu() {
+    gridTimer += GetFrameTime();
+    SetShaderValue(shaderManager.shader(SHADER::GRID), SHADER_LOCS::GRID_TIME, &gridTimer, SHADER_UNIFORM_FLOAT);
+    DrawRectangle(0, 0, SCREENWIDTH, SCREENHEIGHT, Fade(BLACK, 0.5));
+    Vector2 pos = GetMousePosition();
+    pos.y = SCREENHEIGHT-pos.y;
+    BeginBlendMode(BLEND_ALPHA);
+    SetShaderValue(shaderManager.shader(SHADER::GRID), SHADER_LOCS::GRID_CENTRE, &pos, SHADER_UNIFORM_VEC2);
+    BeginShaderMode(shaderManager.shader(SHADER::GRID));
+    DrawRectangle(0, 0, SCREENWIDTH, SCREENHEIGHT, WHITE);
+    EndShaderMode();
+    EndBlendMode();
+    DrawRectangle(0, 0, SCREENWIDTH, SCREENHEIGHT, Fade(BLACK, 0.6));
+    drawMenuBackground("PAUSED", false);
+    drawButton({SCREENWIDTH - 160, SCREENHEIGHT - 70, 150, 60}, "EXIT", 20, foregroundColour2);
+    drawButton({SCREENWIDTH - 160, SCREENHEIGHT - 140, 150, 60}, "SETTINGS", 20, foregroundColour2);
+    if (drawButton({SCREENWIDTH - 160, SCREENHEIGHT - 210, 150, 60}, "RESUME", 20, foregroundColour2)) {
+        paused = false;
+        HideCursor();
+    };
+}
+
+void drawTimer() {
+    int mins = levelTimer / 60;
+    int secs = (int)levelTimer % 60;
+    int width = MeasureText(TextFormat("%02d:%02d", mins, secs), 20);
+    DrawRectangleLines(SCREENWIDTH - width - 30, 10, width + 20, 40, WHITE);
+    DrawRectangle(SCREENWIDTH - width - 28, 12, width + 16, 36, Fade(WHITE, 0.3f));
+    DrawText(TextFormat("%02d:%02d", mins, secs), SCREENWIDTH - width - 20, 20, 20, levelTimer < 60 ? foregroundColour : WHITE);
 }

@@ -67,7 +67,7 @@ private:
 
     bool fire(bool isEnemy);
     void update(Vector2 aim, Vector2 pos);
-    void draw();
+    void draw() const;
     void reload();
     void ammoPickup();
 
@@ -185,23 +185,39 @@ inline void Gun::update(Vector2 aim, Vector2 pos)
         if (reloadingTime >= reloadTime) {
             reloadingTime = 0;
             reloading = false;
+            int del = numbullets - bulletsIn;
+            if (clips >= del) {
+                clips -= del;
+                bulletsIn =  numbullets;
+            } else {
+                bulletsIn = clips;
+                clips = 0;
+            }
         }
     }
 
+    srcTexture.height = spriteFlip*abs(srcTexture.height);
 
     shootParticles.update();
 }
 
-inline void Gun::draw()
-{
+inline void Gun::draw() const {
     if(!active || type == WeaponConfig::Type::NONE) return;
-    srcTexture.height = spriteFlip*abs(srcTexture.height);
+    // srcTexture.height = spriteFlip*abs(srcTexture.height);
     float scale = 5.4f;
     Vector2 org = {1*scale, 2*scale};
     Rectangle dst = {position.x, position.y, srcTexture.width*scale, abs(srcTexture.height)*scale};
     DrawTexturePro(spriteManager.sprite(SPRITES::GUNS), srcTexture, dst, org, rotation*RAD2DEG, WHITE);
     if (reloading) {
-        DrawRing(Vector2Add(position, {0, 30}), 8, 10, 0, reloadingTime/reloadTime * 360.0f, 64, WHITE);
+        float t = reloadingTime/reloadTime;
+        if (t < 0.2) 
+            DrawRing(Vector2Add(position, {0, 30}), 8 * t / 0.2f, Clamp(20 * t / 0.2f, 0, 10), 0, 360 - t * 360.0f, 64, WHITE);
+        else if (t < 0.8) {
+            DrawRing(Vector2Add(position, {0, 30}), 8, 10, 0, 360 -  t / 0.8f * 360.0f, 64, WHITE);
+            DrawRing(Vector2Add(position, {0, 30}), 8, 10, 0, 360.0f, 64, Fade(WHITE, 0.2f));
+        }
+        else 
+            DrawRing(Vector2Add(position, {0, 30}), 8, 10, 0, 360.0f, 64, Fade(WHITE, 0.2f - 0.2f * (t - 0.8f) / 0.2f));
     }
     /*if (justShot)
     {
@@ -219,14 +235,6 @@ inline void Gun::draw()
 
 inline void Gun::reload() {
     reloading = true;
-    int del = numbullets - bulletsIn;
-    if (clips >= del) {
-        clips -= del;
-        bulletsIn =  numbullets;
-    } else {
-        bulletsIn = clips;
-        clips = 0;
-    }
 }
 
 inline void Gun::ammoPickup() {

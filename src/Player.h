@@ -13,6 +13,7 @@ extern std::vector<Bullet> bullets;
 
 // External references (defined in game.cpp)
 extern mapLoader* g_mapLoader;
+extern InputManager input;
 // extern Explosives* g_explosives;
 extern BulletPool* g_bulletPool;
 
@@ -22,31 +23,29 @@ typedef struct breadCrumb {
     float timePassed;
 } breadCrumb;
 
-class Player {
+class Player : public Entity {
 private:
-    int width = 0;
-    int height = 0;
-
     Vector2 aimDel = { 0 };
 
-    Rectangle collider = Rectangle{0, 0, 40, 40};
-    float maxSpeed = 300;
+    // Rectangle collider = Rectangle{0, 0, 40, 40};
+    const float maxSpeed = 300;
     bool dashing = 0;
     Vector2 dashVelocity;
+    Vector2 lookInput = { 0 };
 
     AnimatedSprite sprite = AnimatedSprite(SPRITES::PLAYER, 3, (int[]){8, 8, 8}, 10);
 
     float lastBreadCrumbTime = 0;
-    bool justHit = false;
-    float hitTimer = 0;
     HUD hud;
 
     float explosivePrimeTimer = 0;
     bool explosivePrimed = false;
 
+    bool footStepFlag = false;
+
     Vector2 spriteSize = { 0 };
 
-    Vector2 getGlobalMousePosition();
+    Vector2 getGlobalMousePosition() const;
     void updateBreadcrumbs();
     void updateGun();
     void handleInput();
@@ -54,73 +53,61 @@ private:
 public:
     Player();
     ~Player();
-    Vector2 position = { 0 };
-    Vector2 velocity = { 0 };
-    Vector2 knockback = { 0 };
     camera cam = camera();
     Gun gun = Gun(WeaponConfig::Type::PISTOL);
 
     int charges = 3;
-    float health = 100;
-    bool dead = false;
-    float visionBlur = 0;
 
-    void update();
-    void draw();
+    void update(float delta) override;
+    void draw() const override;
     void init();
     void updateHUD();
     void drawHUD();
     void fire();
     void reset();
-    void applyDamage(float damage, Vector2 direction);
+    void death() override;
 
     std::vector<breadCrumb> breadCrumbs;
 };
 
-inline Vector2 Player::getGlobalMousePosition() {
+inline Vector2 Player::getGlobalMousePosition() const {
     return GetScreenToWorld2D(GetMousePosition(), cam.cam);
 }
 
-Player::Player() {
-    charges = 3;
+Player::Player() : Entity() {
+    isEnemy = false;
 }
 
-Player::~Player() {
-}
+Player::~Player() {}
 
 inline void Player::init() {
     cam.init();
     sprite.refresh();
     sprite.scale = 5;
     spriteSize = sprite.getSize();
+    collider = Rectangle{0, 0, 45.0f, 65.0f};
+    colliderOffset = {22.5f, 32.5f};
 }
 
-inline void Player::update() {
-    if (dead) {
+inline void Player::update(float delta) {
+    if (!isAlive) {
         sprite.playOnce(2);
         sprite.update();
-        velocity = lerp(velocity, Vector2Zero(), 2);
+        velocity = lerp(velocity, Vector2Zero(), 20);
     } else {
         handleInput();
         updateBreadcrumbs();
         updateGun();
         handleMovement();
-        visionBlur = lerp(visionBlur, 0, 1.5f);
     }
-    if (justHit) {
-        hitTimer -= delta;
-        if (hitTimer <= 0) {
-            hitTimer = 0.3f;
-            justHit = false;
-        }
-    }
+    Entity::update(delta);
     sprite.update();
-    Vector2 camTarget = Vector2Add(position, Vector2{width*3/2.0f + aimDel.x, height*3/2.0f + aimDel.y});
+    Vector2 camTarget = Vector2Add(position, Vector2{aimDel.x, aimDel.y});
     cam.update(camTarget);
     updateHUD();
 }
 
-inline void Player::draw() {
+inline void Player::draw() const {
     if (DEBUG)
         for (auto &&crumb : breadCrumbs) {
             DrawCircleV(crumb.position, 5, YELLOW);
@@ -128,7 +115,7 @@ inline void Player::draw() {
     if (justHit) BeginShaderMode(shaderManager.shader(SHADER::FLASH));
     sprite.draw(position);
     if (justHit) EndShaderMode();
-    if (!dead) gun.draw();
+    if (isAlive) gun.draw();
     if (explosivePrimeTimer > 0) {
         Vector2 mpos = getGlobalMousePosition();
         drawBar({mpos.x - 30, mpos.y - 30, 60, 10}, 1 - explosivePrimeTimer / 3.0f);
@@ -143,7 +130,6 @@ inline void Player::fire() {
     if (gun.fire(false)) {
         Vector2 del = Vector2{cos(gun.rotation), sin(gun.rotation)};
         del = Vector2Scale(del, gun.kickback);
-        if (gun.type == WeaponConfig::Type::SNIPER or gun.type == WeaponConfig::Type::SHOTGUN) visionBlur = 2;
         cam.shake(del, gun.kickback / 5);
         knockback = Vector2Normalize(Vector2Subtract(position, getGlobalMousePosition()));
         knockback = Vector2Scale(knockback, gun.kickback*50);
@@ -179,37 +165,30 @@ inline void Player::updateBreadcrumbs() {
 
 inline void Player::updateGun() {
 
-    bool shoot = gun.automatic ? IsMouseButtonDown(0) : IsMouseButtonPressed(0);
+    bool shoot = gun.automatic ? input.getButton("Fire", BUTTON_STATE::HELD) : input.getButton("Fire", BUTTON_STATE::PRESSED);
     if (shoot) {
         fire();
     }
 
-    gun.update(getGlobalMousePosition(), Vector2{position.x, position.y});
-
-    g_bulletPool->forEachActive([this](Bullet& b) {
-        if (b.active && CheckCollisionRecs(collider, b.collider) && b.shotByEnemy)
-        {
-            applyDamage(b.damage, b.velocity);
-            b.disable();
-        }
-    });
+    gun.update(Vector2Add(lookInput, position), Vector2{position.x, position.y});
 }
 
 inline void Player::handleInput() {
-    velocity = Vector2{0, 0};
-    if (IsKeyDown(KEY_A))
-    {
-        velocity.x = -1;
-    } else if (IsKeyDown(KEY_D)) {
-        velocity.x = 1;
+    velocity = input.getStick("Move");
+
+    Vector2 mouseDir = Vector2Subtract(getGlobalMousePosition(), position);
+    Vector2 stickDir = input.getStick("Look");
+    if (Vector2LengthSqr(GetMouseDelta()) > 0.0f) {
+        lookInput = mouseDir;
     }
-    if (IsKeyDown(KEY_W))
-    {
-        velocity.y = -1;
-    } else if (IsKeyDown(KEY_S)) {
-        velocity.y = 1;
+    else if (Vector2LengthSqr(stickDir) > 0.01f) {
+        lookInput = stickDir;
     }
-    if (IsKeyPressed(KEY_SPACE) && dashing == 0 && charges > 0) {
+    else {
+        lookInput = lookInput;
+    }
+    
+    if (input.getButton("Dash", BUTTON_STATE::PRESSED) && dashing == 0 && charges > 0) {
         dashVelocity = Vector2Scale(Vector2Normalize(velocity), 10.0f*maxSpeed);
         dashing = true;
         charges--;
@@ -218,15 +197,15 @@ inline void Player::handleInput() {
         throwGun(position, gun.type);
         gun = Gun(WeaponConfig::Type::NONE);
     }
-    if (IsKeyPressed(KEY_R)) {
+    if (input.getButton("Reload", BUTTON_STATE::PRESSED)) {
         gun.reload();
     }
 
-    if (IsMouseButtonDown(1) && charges > 0) {
+    if (input.getButton("Grenade", BUTTON_STATE::HELD) && charges > 0) {
         explosivePrimeTimer += delta;
         explosivePrimed = true;
-    } else if (IsMouseButtonReleased(1) && explosivePrimed) {
-        explosives.addExplosive(position, Vector2Scale(Vector2Normalize(Vector2Subtract(getGlobalMousePosition(), position)), 1400.0f*explosivePrimeTimer + 100), 100, 3 - explosivePrimeTimer);
+    } else if (input.getButton("Grenade", BUTTON_STATE::RELEASED) && explosivePrimed) {
+        explosives.addExplosive(position, Vector2Scale(Vector2Normalize(lookInput), 1400.0f*explosivePrimeTimer + 100), 100, 3 - explosivePrimeTimer);
         explosivePrimeTimer = 0;
         charges--;
         explosivePrimed = false;
@@ -234,7 +213,7 @@ inline void Player::handleInput() {
 }
 
 inline void Player::handleMovement() {
-    velocity = Vector2Normalize(velocity);
+    velocity = Vector2ClampValue(velocity, 0, 1);
     velocity = Vector2Scale(velocity, maxSpeed);
 
     if (dashing) {
@@ -248,20 +227,20 @@ inline void Player::handleMovement() {
 
     if (Vector2LengthSqr(velocity) > 10) {
         sprite.play(1);
-        //if ((sprite.frame == 3 || sprite.frame == 7) && !IsSoundPlaying(soundManager.getSound(5))) soundManager.playSoundWithVarPitch(5);
+        if (sprite.frame == 3 || sprite.frame == 7) {
+            if (!footStepFlag) {
+                footStepFlag = true;
+                soundManager.playSoundWithVarPitch(SOUNDS::ALT_FOOT);
+            }
+        } else {
+            footStepFlag = false;
+        }
     } else {
         sprite.play(0);
     }
 
-    velocity = Vector2Add(velocity, knockback);
-    knockback = lerp(knockback, Vector2Zero(), 8);
-
-    if (getGlobalMousePosition().x - position.x > 0) sprite.flipH = false;
+    if (lookInput.x > 0) sprite.flipH = false;
     else sprite.flipH = true;
-
-    collider = Rectangle{position.x - 22.5f, position.y - 32.5f, 45, 65};
-    collider = MapLoader.checkCollisions(collider, velocity);
-    position = Vector2{collider.x + 22.5f, collider.y + 32.5f};
 
     aimDel = Vector2Add(aimDel, Vector2Scale(Vector2Subtract(getGlobalMousePosition(), cam.cam.target), 0.5 * delta));
     aimDel = Vector2ClampValue(aimDel, -30/gun.scope, 30/gun.scope);
@@ -270,23 +249,14 @@ inline void Player::handleMovement() {
     cam.setZoom(zoom);
 }
 
-inline void Player::applyDamage(float damage, Vector2 direction) {
-    health -= damage;
-
-    if (health <= 0) {
-        dead = true;
-        slowMo(1.0f, 0.1f);
-    } else {
-        justHit = true;
-        slowMo(0.2f, 0.6f);
-    }
-    knockback = Vector2Add(knockback, Vector2Scale(direction, 200));
-    knockback = Vector2ClampValue(knockback, -2*maxSpeed, 2*maxSpeed);
-}
-
 inline void Player::reset() {
-    dead = false;
+    isAlive = true;
     health = 100;
     Gun gun = Gun(WeaponConfig::Type::PISTOL);
     sprite.playingOnce = false;
+}
+
+inline void Player::death() {
+    velocity = { 0 };
+    printf("Player ded\n");
 }
