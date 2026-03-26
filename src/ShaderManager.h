@@ -7,7 +7,7 @@
 
 #include "raylib.h"
 
-enum class SHADER { 
+enum class SHADER : int { 
     FLASH,
     VIGNETTE,
     BRIGHT_EXTRACTOR,
@@ -39,6 +39,7 @@ public:
     ShaderManager();
     ~ShaderManager();
     Shader shader(SHADER shader) const;
+    Shader operator[](SHADER shader) const;
     void loadShader();
     void unload();
     void setup();
@@ -73,6 +74,10 @@ inline void ShaderManager::loadShader() {
 }
 
 inline Shader ShaderManager::shader(SHADER shader) const {
+    return shaders[(int)shader];
+}
+
+inline Shader ShaderManager::operator[](SHADER shader) const {
     return shaders[(int)shader];
 }
 

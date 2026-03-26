@@ -112,7 +112,7 @@ inline void Player::draw() const {
         for (auto &&crumb : breadCrumbs) {
             DrawCircleV(crumb.position, 5, YELLOW);
         }
-    if (justHit) BeginShaderMode(shaderManager.shader(SHADER::FLASH));
+    if (justHit) BeginShaderMode(shaderManager[SHADER::FLASH]);
     sprite.draw(position);
     if (justHit) EndShaderMode();
     if (isAlive) gun.draw();

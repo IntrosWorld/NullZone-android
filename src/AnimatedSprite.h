@@ -112,7 +112,7 @@ inline void AnimatedSprite::draw(Vector2 position, Color tint) const {
     if(flipH) k = -1;
     Rectangle sourceRec = { (float)frame*swidth, (float)animationID*sheight, (float)k*swidth, (float)sheight};
     Rectangle dstRec = { position.x - swidth*scale/2, position.y - sheight*scale/2, swidth*scale, sheight*scale};
-    BeginShaderMode(shaderManager.shader(SHADER::FLASH));
+    BeginShaderMode(shaderManager[SHADER::FLASH]);
     DrawTexturePro(spriteManager.sprite(spriteSheet), sourceRec, dstRec, Vector2Zero(), 0, WHITE);
     EndShaderMode();
 }

@@ -50,7 +50,7 @@ inline void Particle::draw() const {
             DrawRectanglePro(Rectangle{position.x - size/2, position.y - size/2, size, size}, {size/2, size/2}, rotation, RAYWHITE);
         } else {                
             float clampedScale = Clamp(scale*scale / 80, 0.0f, 1.0f);
-            DrawTexturePro(spriteManager.sprite(SPRITES::PARTICLES), Rectangle{textureFrame*16.0f, 16, 16, 16}, Rectangle{position.x, position.y, drawSize, drawSize}, {drawSize/2, drawSize/2}, rotation, Fade(WHITE, clampedScale));
+            DrawTexturePro(spriteManager.sprite((SPRITES)textureID), Rectangle{textureFrame*16.0f, 16, 16, 16}, Rectangle{position.x, position.y, drawSize, drawSize}, {drawSize/2, drawSize/2}, rotation, Fade(WHITE, clampedScale));
         }
     }
 }

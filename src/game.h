@@ -23,14 +23,8 @@ void drawGameOverScreen();
 void toggleFullscreen();
 void drawTimer();
 void drawPauseMenu();
+void drawLevelIntro();
 Rectangle getTextureRect(const Texture& tex);
-
-// Shader references
-// Shader flashShader;
-// Shader vignetteShader;
-// Shader brightFilter;
-// Shader blurShader;
-// Shader shockwaveShader;
 
 // Game systems
 #include "math.h"
@@ -63,7 +57,7 @@ BulletPool* g_bulletPool = nullptr;
 std::vector<std::unique_ptr<Enemy>> enemies;
 
 // Legacy bullets vector (used by Player and Enemy for collision checks)
-std::vector<Bullet> bullets;
+// std::vector<Bullet> bullets;
 
 
 // Implementation of gunSpawnBullet (declared in Gun.h, needs pool.h)
@@ -110,6 +104,11 @@ const float levelTime = 300;
 bool gameWon = false;
 bool gameOver = false;
 bool paused = false;
+
+const float levelIntroTime = 4;
+float levelIntroTimer = 0;
+mapData currentMapData = { 0 };
+int currentLevel = 0;
 
 bool isTransitioning = false;
 bool transitionSceneChanged = false;
@@ -178,6 +177,9 @@ inline void Game::loadLevel(int level) {
     allySpawner.init();
     levelTimer = levelTime;
     paused = false;
+    levelIntroTimer = 0;
+    currentMapData = dat;
+    currentLevel = level;
 }
 
 inline void Game::update()
@@ -207,7 +209,7 @@ inline void Game::update()
         break;
     case MAIN:
         gridTimer += GetFrameTime();
-        SetShaderValue(shaderManager.shader(SHADER::GRID), SHADER_LOCS::GRID_TIME, &gridTimer, SHADER_UNIFORM_FLOAT);
+        SetShaderValue(shaderManager[SHADER::GRID]), SHADER_LOCS::GRID_TIME, &gridTimer, SHADER_UNIFORM_FLOAT);
         if (IsKeyPressed(KEY_ENTER)) {
             lvlMaker.newLevel();
             currentScene = LEVELMAKER;
@@ -235,7 +237,7 @@ inline void Game::update()
             if (!gameOver) levelTimer -= delta;
         }
         gameWon = entityManager.getEnemyCount() == 0;
-        printf("%d\n", entityManager.getEnemyCount());
+        // printf("%d\n", entityManager.getEnemyCount());
         if (gameWon) {
             gameOver = true;
             ShowCursor();
@@ -271,8 +273,8 @@ inline void Game::draw()
             Vector2 pos = GetMousePosition();
             pos.y = SCREENHEIGHT-pos.y;
             BeginBlendMode(BLEND_ALPHA);
-            SetShaderValue(shaderManager.shader(SHADER::GRID), SHADER_LOCS::GRID_CENTRE, &pos, SHADER_UNIFORM_VEC2);
-            BeginShaderMode(shaderManager.shader(SHADER::GRID));
+            SetShaderValue(shaderManager[SHADER::GRID], SHADER_LOCS::GRID_CENTRE, &pos, SHADER_UNIFORM_VEC2);
+            BeginShaderMode(shaderManager[SHADER::GRID]);
             DrawRectangle(0, 0, SCREENWIDTH, SCREENHEIGHT, WHITE);
             EndShaderMode();
             EndBlendMode();
@@ -325,20 +327,20 @@ inline void Game::draw()
         EndTextureMode();
         BeginTextureMode(brightDraws);
         ClearBackground(BLANK);
-        BeginShaderMode(shaderManager.shader(SHADER::BRIGHT_EXTRACTOR));
+        BeginShaderMode(shaderManager[SHADER::BRIGHT_EXTRACTOR]);
         DrawTexturePro(mainDrawPass.texture, getTextureRect(mainDrawPass.texture), {0, 0, (float)SCREENWIDTH, (float)SCREENHEIGHT}, {0, 0}, 0, WHITE);
         EndShaderMode();
         EndTextureMode();
-        SetShaderValue(shaderManager.shader(SHADER::BLUR), SHADER_LOCS::BLUR_STRENGTH, &val, SHADER_UNIFORM_FLOAT);
+        SetShaderValue(shaderManager[SHADER::BLUR], SHADER_LOCS::BLUR_STRENGTH, &val, SHADER_UNIFORM_FLOAT);
         BeginTextureMode(blurredBrights);
         ClearBackground(BLANK);
-        BeginShaderMode(shaderManager.shader(SHADER::BLUR));
+        BeginShaderMode(shaderManager[SHADER::BLUR]);
         DrawTexturePro(brightDraws.texture, getTextureRect(brightDraws.texture), {0, 0, (float)SCREENWIDTH, (float)SCREENHEIGHT}, {0, 0}, 0, WHITE);
         EndShaderMode();
         EndTextureMode();
         shockwaveTime += delta;
-        SetShaderValue(shaderManager.shader(SHADER::SHOCKWAVE), SHADER_LOCS::SHOCKWAVE_TIME, &shockwaveTime, SHADER_UNIFORM_FLOAT);
-        BeginShaderMode(shaderManager.shader(SHADER::SHOCKWAVE));
+        SetShaderValue(shaderManager[SHADER::SHOCKWAVE], SHADER_LOCS::SHOCKWAVE_TIME, &shockwaveTime, SHADER_UNIFORM_FLOAT);
+        BeginShaderMode(shaderManager[SHADER::SHOCKWAVE]);
         ClearBackground(BLACK);
         DrawTexturePro(mainDrawPass.texture, {0, 0, SCREENWIDTH, -SCREENHEIGHT}, {0, 0, (float)SCREENWIDTH, (float)SCREENHEIGHT}, {0, 0}, 0, WHITE);
         EndShaderMode();
@@ -349,11 +351,14 @@ inline void Game::draw()
         player->drawHUD();
         DrawFPS(10, 10);
         drawTimer();
-        BeginShaderMode(shaderManager.shader(SHADER::VIGNETTE));
+        BeginShaderMode(shaderManager[SHADER::VIGNETTE]);
         DrawRectangle(0, 0, SCREENWIDTH, SCREENHEIGHT, WHITE);
         EndShaderMode();
         if (gameOver) {
             drawGameOverScreen();
+        }
+        if (levelIntroTimer < levelIntroTime) {
+            drawLevelIntro();
         }
         if (paused) {
             drawPauseMenu();
@@ -387,7 +392,7 @@ void applyAreaDamage(Vector2 position, float damage, float radius) {
     Vector2 screenPos = GetWorldToScreen2D(position, player->cam.cam);
     float ratio = (float)SCREENWIDTH / (float)SCREENHEIGHT;
     shockwavePosition = {(screenPos.x / SCREENWIDTH - 0.5f) * ratio + 0.5f,  1-screenPos.y / SCREENHEIGHT};
-    SetShaderValue(shaderManager.shader(SHADER::SHOCKWAVE), SHADER_LOCS::SHOCKWAVE_CENTRE, &shockwavePosition, SHADER_UNIFORM_VEC2);
+    SetShaderValue(shaderManager[SHADER::SHOCKWAVE], SHADER_LOCS::SHOCKWAVE_CENTRE, &shockwavePosition, SHADER_UNIFORM_VEC2);
     shockwaveTime = 0.05;
     entityManager.forEachActive([position, damage, radius](Entity& e) {
         if (Vector2DistanceSqr(e.position, position) < radius*radius) {
@@ -493,13 +498,13 @@ Rectangle getTextureRect(const Texture& tex) {
 
 void drawPauseMenu() {
     gridTimer += GetFrameTime();
-    SetShaderValue(shaderManager.shader(SHADER::GRID), SHADER_LOCS::GRID_TIME, &gridTimer, SHADER_UNIFORM_FLOAT);
+    SetShaderValue(shaderManager[SHADER::GRID], SHADER_LOCS::GRID_TIME, &gridTimer, SHADER_UNIFORM_FLOAT);
     DrawRectangle(0, 0, SCREENWIDTH, SCREENHEIGHT, Fade(BLACK, 0.5));
     Vector2 pos = GetMousePosition();
     pos.y = SCREENHEIGHT-pos.y;
     BeginBlendMode(BLEND_ALPHA);
-    SetShaderValue(shaderManager.shader(SHADER::GRID), SHADER_LOCS::GRID_CENTRE, &pos, SHADER_UNIFORM_VEC2);
-    BeginShaderMode(shaderManager.shader(SHADER::GRID));
+    SetShaderValue(shaderManager[SHADER::GRID], SHADER_LOCS::GRID_CENTRE, &pos, SHADER_UNIFORM_VEC2);
+    BeginShaderMode(shaderManager[SHADER::GRID]);
     DrawRectangle(0, 0, SCREENWIDTH, SCREENHEIGHT, WHITE);
     EndShaderMode();
     EndBlendMode();
@@ -511,6 +516,43 @@ void drawPauseMenu() {
         paused = false;
         HideCursor();
     };
+}
+
+void drawLevelIntro() {
+    levelIntroTimer += GetFrameTime();
+    float t = levelIntroTimer / levelIntroTime;
+    float width = MeasureText(TextFormat("SECTOR %d", currentLevel), 40);
+    float width1 = MeasureText(TextFormat("ENEMIES %d", currentMapData.numEnemySpawnPositions), 10);
+    float width2 = MeasureText(TextFormat("CLEAR SECTOR IN 5 MINS"), 10);
+    float boxWidth = 300;
+    float boxHeight = 100;
+    float T = 0.1f;
+    if (t < T/2) {
+        DrawRectangle(SCREENWIDTH/2 - boxWidth/2, SCREENHEIGHT/4 - boxHeight/2, boxWidth*sinf(PI*t/T), boxHeight, foregroundColour2);
+    } else if (t < 1 - T/2) {
+        DrawRectangle(SCREENWIDTH/2 - boxWidth/2, SCREENHEIGHT/4 - boxHeight/2, boxWidth, boxHeight, backgroundColour2);
+        gridTimer += GetFrameTime();
+        SetShaderValue(shaderManager[SHADER::GRID], SHADER_LOCS::GRID_TIME, &gridTimer, SHADER_UNIFORM_FLOAT);
+        DrawRectangle(SCREENWIDTH/2 - boxWidth/2, SCREENHEIGHT/4 - boxHeight/2, boxWidth, boxHeight, Fade(BLACK, 0.5));
+        Vector2 pos = {SCREENWIDTH/2, SCREENHEIGHT/4};
+        BeginBlendMode(BLEND_ALPHA);
+        SetShaderValue(shaderManager[SHADER::GRID], SHADER_LOCS::GRID_CENTRE, &pos, SHADER_UNIFORM_VEC2);
+        BeginShaderMode(shaderManager[SHADER::GRID]);
+        DrawRectangle(SCREENWIDTH/2 - boxWidth/2, SCREENHEIGHT/4 - boxHeight/2, boxWidth, boxHeight, WHITE);
+        EndShaderMode();
+        EndBlendMode();
+        DrawRectangle(SCREENWIDTH/2 - boxWidth/2, SCREENHEIGHT/4 - boxHeight/2, boxWidth, boxHeight, Fade(BLACK, 0.5));
+        DrawText(TextFormat("SECTOR %d", currentLevel), SCREENWIDTH/2 - width/2, SCREENHEIGHT/4 - boxHeight/2 + 10, 40, foregroundColour2);
+        DrawText(TextFormat("ENEMIES %d", currentMapData.numEnemySpawnPositions), SCREENWIDTH/2 - width1/2, SCREENHEIGHT/4 - boxHeight/2 + 60, 10, foregroundColour);
+        DrawText(TextFormat("CLEAR SECTOR IN 5 MINS"), SCREENWIDTH/2 - width2/2, SCREENHEIGHT/4 - boxHeight/2 + 80, 10, Fade(WHITE, 0.7f));        
+        if (t < T) {
+            DrawRectangle(SCREENWIDTH/2 - boxWidth/2 + boxWidth*sinf(PI*(t-T/2)/T), SCREENHEIGHT/4 - boxHeight/2, boxWidth*(1 - sinf(PI*(t-T/2)/T)), boxHeight, foregroundColour2);
+        } else if (t > 1 - T) {
+            DrawRectangle(SCREENWIDTH/2 - boxWidth/2, SCREENHEIGHT/4 - boxHeight/2, boxWidth*sinf(PI*(t-(1-T))/T), boxHeight, foregroundColour2);
+        }
+    } else {
+        DrawRectangle(SCREENWIDTH/2 - boxWidth/2 + boxWidth*sinf(PI*(t-(1-T/2))/T), SCREENHEIGHT/4 - boxHeight/2, boxWidth*(1 - sinf(PI*(t-(1-T/2))/T)), boxHeight, foregroundColour2);
+    }
 }
 
 void drawTimer() {

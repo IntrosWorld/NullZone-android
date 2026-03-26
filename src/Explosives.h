@@ -34,7 +34,7 @@ public:
 
     Explosives() {
         for (int i = 0; i < MAX_EXPLOSIVES; i++) {
-            explosionParticles[i].textureID = 11;
+            explosionParticles[i].textureID = (int)SPRITES::EXPLOSION_PARTICLES;
             explosionParticles[i].initialVelocity = 200.0f;
             explosionParticles[i].damping = 0.01;
             explosionParticles[i].spread = 6.28;

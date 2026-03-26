@@ -54,7 +54,7 @@ inline void HUD::draw() {
     DrawRectangle(GunRect.x, GunRect.y, GunRect.width, GunRect.height, Fade(WHITE, 0.2));
     DrawRectangleLinesEx({GunRect.x, GunRect.y, GunRect.width, GunRect.height}, 1, WHITE);
     Rectangle dst = {SCREENWIDTH - clipsWidth - bulletsWidth - 30 - drawWidth, SCREENHEIGHT - 10 - drawHeight - yOffset, drawWidth, drawHeight};//{SCREENWIDTH - 15.0f, SCREENHEIGHT - 55.0f, srcTexture.width*scale, srcTexture.height*scale};
-    BeginShaderMode(shaderManager.shader(SHADER::FLASH));
+    BeginShaderMode(shaderManager[SHADER::FLASH]);
     DrawTexturePro(spriteManager.sprite(SPRITES::GUNS), srcTexture, dst, org, 0, WHITE);
     EndShaderMode();
     Vector2 mousePos = GetMousePosition();

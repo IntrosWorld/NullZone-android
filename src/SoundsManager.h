@@ -1,12 +1,12 @@
 #pragma once
 
-enum class SOUNDS { PISTOL, SMG, RIFLE, SHOTGUN, SNIPER, WALKING, EXPLOSION, HIT, PICKUP, FOOT, ALT_FOOT };
+enum class SOUNDS { PISTOL, SMG, RIFLE, SHOTGUN, SNIPER, RPG, WALKING, EXPLOSION, HIT, PICKUP, FOOT, ALT_FOOT };
 
 class SoundsManager {
 private:
     static const int numAliases = 10;
-    static const int soundAliasCount = 11;
-    static const int numSounds = 11;
+    static const int soundAliasCount = 12;
+    static const int numSounds = 12;
     Sound sounds[numSounds];
     Sound soundAliases[soundAliasCount][numAliases];
     int currentPlayingAlias[soundAliasCount];
@@ -31,6 +31,7 @@ SoundsManager::SoundsManager() {
     paths[(int)SOUNDS::RIFLE] = ("audio/rifle.wav");
     paths[(int)SOUNDS::SHOTGUN] = ("audio/shotgun.wav");
     paths[(int)SOUNDS::SNIPER] = ("audio/sniper.wav");
+    paths[(int)SOUNDS::RPG] = ("audio/rpg.wav");
     paths[(int)SOUNDS::WALKING] = "audio/walking.wav";
     paths[(int)SOUNDS::EXPLOSION] = "audio/explosion.wav";
     paths[(int)SOUNDS::HIT] = "audio/hit.wav";
