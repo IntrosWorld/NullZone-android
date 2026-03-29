@@ -28,14 +28,13 @@ namespace SHADER_LOCS {
 class ShaderManager {
 private:
     static const int numShaders = 6;
-    std::thread loadingThread;
     std::string paths[numShaders];
     Shader shaders[numShaders];
     int i = 0;
 public:
     void loadData();
-    std::atomic<bool> isLoading = true;
-    std::atomic<float> unitLoaded = 0;
+    bool isLoading = true;
+    float unitLoaded = 0;
     ShaderManager();
     ~ShaderManager();
     Shader shader(SHADER shader) const;
@@ -82,7 +81,6 @@ inline Shader ShaderManager::operator[](SHADER shader) const {
 }
 
 inline void ShaderManager::unload() {
-    // loadingThread.join();
     for (int i = 0; i < numShaders; i++) {
         UnloadShader(shaders[i]);
     }
@@ -108,4 +106,7 @@ inline void ShaderManager::setResolution(int width, int height) {
     SetShaderValue(shader(SHADER::SHOCKWAVE), resLoc, &res, SHADER_UNIFORM_VEC2);
     resLoc = GetShaderLocation(shader(SHADER::GRID), "resolution");
     SetShaderValue(shader(SHADER::GRID), resLoc, &res, SHADER_UNIFORM_VEC2);
+    resLoc = GetShaderLocation(shader(SHADER::VIGNETTE), "resolution");
+    SetShaderValue(shader(SHADER::VIGNETTE), resLoc, &res, SHADER_UNIFORM_VEC2);
+    std::cout<<"Resolution set\n";
 }

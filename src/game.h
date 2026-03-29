@@ -120,6 +120,7 @@ RenderTexture2D minimap;
 RenderTexture2D mainDrawPass;
 RenderTexture2D brightDraws;
 RenderTexture2D blurredBrights;
+void updateRenderTextures();
 
 float val = 4;
 float shockwaveTime = 1;
@@ -142,10 +143,11 @@ public:
 inline void Game::init() {
     spriteManager.loadSprites();
     soundManager.loadSounds();
-    mainDrawPass = LoadRenderTexture(SCREENWIDTH, SCREENHEIGHT);
-    brightDraws = LoadRenderTexture(SCREENWIDTH, SCREENHEIGHT);
-    blurredBrights = LoadRenderTexture(SCREENWIDTH, SCREENHEIGHT);
-    SetTextureFilter(blurredBrights.texture, TEXTURE_FILTER_ANISOTROPIC_4X);
+    // mainDrawPass = LoadRenderTexture(SCREENWIDTH, SCREENHEIGHT);
+    // brightDraws = LoadRenderTexture(SCREENWIDTH, SCREENHEIGHT);
+    // blurredBrights = LoadRenderTexture(SCREENWIDTH, SCREENHEIGHT);
+    // SetTextureFilter(blurredBrights.texture, TEXTURE_FILTER_ANISOTROPIC_4X);
+    updateRenderTextures();
     
     // Initialize bullet pool
     g_bulletPool = &bulletPool;
@@ -209,7 +211,7 @@ inline void Game::update()
         break;
     case MAIN:
         gridTimer += GetFrameTime();
-        SetShaderValue(shaderManager[SHADER::GRID]), SHADER_LOCS::GRID_TIME, &gridTimer, SHADER_UNIFORM_FLOAT);
+        SetShaderValue(shaderManager[SHADER::GRID], SHADER_LOCS::GRID_TIME, &gridTimer, SHADER_UNIFORM_FLOAT);
         if (IsKeyPressed(KEY_ENTER)) {
             lvlMaker.newLevel();
             currentScene = LEVELMAKER;
@@ -237,7 +239,6 @@ inline void Game::update()
             if (!gameOver) levelTimer -= delta;
         }
         gameWon = entityManager.getEnemyCount() == 0;
-        // printf("%d\n", entityManager.getEnemyCount());
         if (gameWon) {
             gameOver = true;
             ShowCursor();
@@ -483,12 +484,18 @@ inline void toggleFullscreen() {
         ToggleFullscreen();
         SetWindowSize(SCREENWIDTH, SCREENHEIGHT);
         shaderManager.setResolution(SCREENWIDTH, SCREENHEIGHT);
+        updateRenderTextures();
+        if (player != nullptr)
+            player->cam.cam.offset = { SCREENWIDTH/2.0f, SCREENHEIGHT/2.0f };
     } else {
         SCREENWIDTH = GetMonitorWidth(0);
         SCREENHEIGHT = GetMonitorHeight(0);
         SetWindowSize(SCREENWIDTH, SCREENHEIGHT);
         ToggleFullscreen();
         shaderManager.setResolution(SCREENWIDTH, SCREENHEIGHT);
+        updateRenderTextures();
+        if (player != nullptr)
+            player->cam.cam.offset = { SCREENWIDTH/2.0f, SCREENHEIGHT/2.0f };
     }
 }
 
@@ -553,6 +560,16 @@ void drawLevelIntro() {
     } else {
         DrawRectangle(SCREENWIDTH/2 - boxWidth/2 + boxWidth*sinf(PI*(t-(1-T/2))/T), SCREENHEIGHT/4 - boxHeight/2, boxWidth*(1 - sinf(PI*(t-(1-T/2))/T)), boxHeight, foregroundColour2);
     }
+}
+
+void updateRenderTextures() {
+    if (IsRenderTextureValid(mainDrawPass)) UnloadRenderTexture(mainDrawPass);
+    if (IsRenderTextureValid(brightDraws)) UnloadRenderTexture(brightDraws);
+    if (IsRenderTextureValid(blurredBrights)) UnloadRenderTexture(blurredBrights);
+    mainDrawPass = LoadRenderTexture(SCREENWIDTH, SCREENHEIGHT);
+    brightDraws = LoadRenderTexture(SCREENWIDTH, SCREENHEIGHT);
+    blurredBrights = LoadRenderTexture(SCREENWIDTH, SCREENHEIGHT);
+    SetTextureFilter(blurredBrights.texture, TEXTURE_FILTER_ANISOTROPIC_4X);
 }
 
 void drawTimer() {
