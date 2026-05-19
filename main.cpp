@@ -5,17 +5,21 @@
 #include <algorithm>
 #include <iostream>
 #include "src/globals.h"
+#include "src/settings.h"
 #include "src/game.h"
 
 Game game = Game();
 
 int main() {
+    Settings::load();
+    SCREENWIDTH = Settings::resX;
+    SCREENHEIGHT = Settings::resY;
     SetConfigFlags(FLAG_MSAA_4X_HINT);
     InitWindow(SCREENWIDTH, SCREENHEIGHT, "NullZone");
-    if (!soundEnabled) SetMasterVolume(0);
+    if (!Settings::sounds) SetMasterVolume(0);
     else SetMasterVolume(100);
     game.init();
-    SetTargetFPS(144);
+    SetTargetFPS(Settings::fps);
     while(!WindowShouldClose()) {
         game.update();
 

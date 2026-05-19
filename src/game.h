@@ -25,6 +25,9 @@ void drawTimer();
 void drawPauseMenu();
 void drawLevelIntro();
 Rectangle getTextureRect(const Texture& tex);
+void showSettingsMenu();
+void applySettings();
+void hideSettingsMenu();
 
 // Game systems
 #include "math.h"
@@ -116,6 +119,8 @@ float transitionTimer = 0.0f;
 float transitionTime = 0.5f;
 screens nextScene = LOADING;
 
+bool settingsOpen = false;
+
 RenderTexture2D minimap;
 RenderTexture2D mainDrawPass;
 RenderTexture2D brightDraws;
@@ -143,10 +148,10 @@ public:
 inline void Game::init() {
     spriteManager.loadSprites();
     soundManager.loadSounds();
-    // mainDrawPass = LoadRenderTexture(SCREENWIDTH, SCREENHEIGHT);
-    // brightDraws = LoadRenderTexture(SCREENWIDTH, SCREENHEIGHT);
-    // blurredBrights = LoadRenderTexture(SCREENWIDTH, SCREENHEIGHT);
-    // SetTextureFilter(blurredBrights.texture, TEXTURE_FILTER_ANISOTROPIC_4X);
+    
+    //apply settings
+    applySettings();
+
     updateRenderTextures();
     
     // Initialize bullet pool
@@ -187,6 +192,9 @@ inline void Game::loadLevel(int level) {
 inline void Game::update()
 {
     if (IsKeyPressed(KEY_F11)) toggleFullscreen();
+    if (IsKeyPressed(KEY_K)) {
+        showSettingsMenu();
+    }
     float reqDelta = 0;
     if (slowMoTimer > 0) {
         reqDelta = slowMoFactor * GetFrameTime();
@@ -291,7 +299,7 @@ inline void Game::draw()
             DrawText("Press ENTER to play random seed", SCREENWIDTH / 2 - width / 2, SCREENHEIGHT - 30, 20, WHITE);
             int lvl = drawLevelButtons(Rectangle{SCREENWIDTH / 2 - 400.0f, SCREENHEIGHT / 2.0f - 200.0f, 800, 400}, 64, 8);
             if (IsKeyPressed(KEY_ENTER)) lvl = GetRandomValue(100, 1000);
-            if (lvl != -1 && !isTransitioning) {
+            if (lvl != -1 && !isTransitioning && !paused) {
                 collectibles.clear();
                 entityManager.reset();
                 loadLevel(lvl);
@@ -326,43 +334,47 @@ inline void Game::draw()
             collectible.drawHUD();
         }
         EndTextureMode();
-        BeginTextureMode(brightDraws);
-        ClearBackground(BLANK);
-        BeginShaderMode(shaderManager[SHADER::BRIGHT_EXTRACTOR]);
-        DrawTexturePro(mainDrawPass.texture, getTextureRect(mainDrawPass.texture), {0, 0, (float)SCREENWIDTH, (float)SCREENHEIGHT}, {0, 0}, 0, WHITE);
-        EndShaderMode();
-        EndTextureMode();
-        SetShaderValue(shaderManager[SHADER::BLUR], SHADER_LOCS::BLUR_STRENGTH, &val, SHADER_UNIFORM_FLOAT);
-        BeginTextureMode(blurredBrights);
-        ClearBackground(BLANK);
-        BeginShaderMode(shaderManager[SHADER::BLUR]);
-        DrawTexturePro(brightDraws.texture, getTextureRect(brightDraws.texture), {0, 0, (float)SCREENWIDTH, (float)SCREENHEIGHT}, {0, 0}, 0, WHITE);
-        EndShaderMode();
-        EndTextureMode();
-        shockwaveTime += delta;
-        SetShaderValue(shaderManager[SHADER::SHOCKWAVE], SHADER_LOCS::SHOCKWAVE_TIME, &shockwaveTime, SHADER_UNIFORM_FLOAT);
-        BeginShaderMode(shaderManager[SHADER::SHOCKWAVE]);
+        if (Settings::shadersEnabled) {
+            BeginTextureMode(brightDraws);
+            ClearBackground(BLANK);
+            BeginShaderMode(shaderManager[SHADER::BRIGHT_EXTRACTOR]);
+            DrawTexturePro(mainDrawPass.texture, getTextureRect(mainDrawPass.texture), {0, 0, (float)SCREENWIDTH, (float)SCREENHEIGHT}, {0, 0}, 0, WHITE);
+            EndShaderMode();
+            EndTextureMode();
+            float str = Settings::bloomStrength / 10.0f;
+            SetShaderValue(shaderManager[SHADER::BLUR], SHADER_LOCS::BLUR_STRENGTH, &str, SHADER_UNIFORM_FLOAT);
+            BeginTextureMode(blurredBrights);
+            ClearBackground(BLANK);
+            BeginShaderMode(shaderManager[SHADER::BLUR]);
+            DrawTexturePro(brightDraws.texture, getTextureRect(brightDraws.texture), {0, 0, (float)SCREENWIDTH, (float)SCREENHEIGHT}, {0, 0}, 0, WHITE);
+            EndShaderMode();
+            EndTextureMode();
+            shockwaveTime += delta;
+            SetShaderValue(shaderManager[SHADER::SHOCKWAVE], SHADER_LOCS::SHOCKWAVE_TIME, &shockwaveTime, SHADER_UNIFORM_FLOAT);
+            BeginShaderMode(shaderManager[SHADER::SHOCKWAVE]);
+        }
         ClearBackground(BLACK);
         DrawTexturePro(mainDrawPass.texture, {0, 0, SCREENWIDTH, -SCREENHEIGHT}, {0, 0, (float)SCREENWIDTH, (float)SCREENHEIGHT}, {0, 0}, 0, WHITE);
         EndShaderMode();
-        BeginBlendMode(BLEND_ADDITIVE);
-        DrawTexturePro(blurredBrights.texture, {0, 0, blurredBrights.texture.width, -blurredBrights.texture.height}, {0, 0, (float)SCREENWIDTH, (float)SCREENHEIGHT}, {0, 0}, 0, Fade(WHITE, 0.9));
-        EndBlendMode();
+        if (Settings::shadersEnabled) {
+            BeginBlendMode(BLEND_ADDITIVE);
+            DrawTexturePro(blurredBrights.texture, {0, 0, blurredBrights.texture.width, -blurredBrights.texture.height}, {0, 0, (float)SCREENWIDTH, (float)SCREENHEIGHT}, {0, 0}, 0, Fade(WHITE, 0.9));
+            EndBlendMode();
+        }
         drawMinimap();
         player->drawHUD();
-        DrawFPS(10, 10);
+        if (Settings::showFPS) DrawFPS(10, 10);
         drawTimer();
-        BeginShaderMode(shaderManager[SHADER::VIGNETTE]);
-        DrawRectangle(0, 0, SCREENWIDTH, SCREENHEIGHT, WHITE);
-        EndShaderMode();
+        if (Settings::shadersEnabled) {
+            BeginShaderMode(shaderManager[SHADER::VIGNETTE]);
+            DrawRectangle(0, 0, SCREENWIDTH, SCREENHEIGHT, WHITE);
+            EndShaderMode();
+        }
         if (gameOver) {
             drawGameOverScreen();
         }
         if (levelIntroTimer < levelIntroTime) {
             drawLevelIntro();
-        }
-        if (paused) {
-            drawPauseMenu();
         }
         break;
     case LEVELMAKER:
@@ -370,6 +382,12 @@ inline void Game::draw()
         break;
     }
     if (isTransitioning) drawTransition();
+    if (paused) {
+        drawPauseMenu();
+    }
+    if (settingsOpen) {
+        if (Settings::drawSettings()) hideSettingsMenu();
+    }
 }
 
 inline void Game::unload()
@@ -391,10 +409,12 @@ void throwGun(Vector2 position, gunType type) {
 void applyAreaDamage(Vector2 position, float damage, float radius) {
     slowMo(0.3f, 0.3f);
     Vector2 screenPos = GetWorldToScreen2D(position, player->cam.cam);
-    float ratio = (float)SCREENWIDTH / (float)SCREENHEIGHT;
-    shockwavePosition = {(screenPos.x / SCREENWIDTH - 0.5f) * ratio + 0.5f,  1-screenPos.y / SCREENHEIGHT};
-    SetShaderValue(shaderManager[SHADER::SHOCKWAVE], SHADER_LOCS::SHOCKWAVE_CENTRE, &shockwavePosition, SHADER_UNIFORM_VEC2);
-    shockwaveTime = 0.05;
+    if (Settings::shadersEnabled) {
+        float ratio = (float)SCREENWIDTH / (float)SCREENHEIGHT;
+        shockwavePosition = {(screenPos.x / SCREENWIDTH - 0.5f) * ratio + 0.5f,  1-screenPos.y / SCREENHEIGHT};
+        SetShaderValue(shaderManager[SHADER::SHOCKWAVE], SHADER_LOCS::SHOCKWAVE_CENTRE, &shockwavePosition, SHADER_UNIFORM_VEC2);
+        shockwaveTime = 0.05;
+    }
     entityManager.forEachActive([position, damage, radius](Entity& e) {
         if (Vector2DistanceSqr(e.position, position) < radius*radius) {
             float unitDmg = (1.0f - Vector2Distance(e.position, position) / radius);
@@ -479,8 +499,8 @@ void drawTransition() {
 
 inline void toggleFullscreen() {
     if (IsWindowFullscreen()) {
-        SCREENWIDTH = 1200;
-        SCREENHEIGHT = 800;
+        SCREENWIDTH = Settings::resX;
+        SCREENHEIGHT = Settings::resY;
         ToggleFullscreen();
         SetWindowSize(SCREENWIDTH, SCREENHEIGHT);
         shaderManager.setResolution(SCREENWIDTH, SCREENHEIGHT);
@@ -516,9 +536,10 @@ void drawPauseMenu() {
     EndShaderMode();
     EndBlendMode();
     DrawRectangle(0, 0, SCREENWIDTH, SCREENHEIGHT, Fade(BLACK, 0.6));
+    if (settingsOpen) return;
     drawMenuBackground("PAUSED", false);
     drawButton({SCREENWIDTH - 160, SCREENHEIGHT - 70, 150, 60}, "EXIT", 20, foregroundColour2);
-    drawButton({SCREENWIDTH - 160, SCREENHEIGHT - 140, 150, 60}, "SETTINGS", 20, foregroundColour2);
+    if (drawButton({SCREENWIDTH - 160, SCREENHEIGHT - 140, 150, 60}, "SETTINGS", 20, foregroundColour2)) showSettingsMenu();
     if (drawButton({SCREENWIDTH - 160, SCREENHEIGHT - 210, 150, 60}, "RESUME", 20, foregroundColour2)) {
         paused = false;
         HideCursor();
@@ -579,4 +600,33 @@ void drawTimer() {
     DrawRectangleLines(SCREENWIDTH - width - 30, 10, width + 20, 40, WHITE);
     DrawRectangle(SCREENWIDTH - width - 28, 12, width + 16, 36, Fade(WHITE, 0.3f));
     DrawText(TextFormat("%02d:%02d", mins, secs), SCREENWIDTH - width - 20, 20, 20, levelTimer < 60 ? foregroundColour : WHITE);
+}
+
+void showSettingsMenu() {
+    settingsOpen = true;
+    paused = true;
+    if (IsCursorHidden()) ShowCursor();
+}
+
+void applySettings() {
+    if (!Settings::isFullscreen && (Settings::resX != SCREENWIDTH || Settings::resY != SCREENHEIGHT)) {
+        SCREENHEIGHT = Settings::resY;
+        SCREENWIDTH = Settings::resX;
+        SetWindowSize(SCREENWIDTH, SCREENHEIGHT);
+        shaderManager.setResolution(SCREENWIDTH, SCREENHEIGHT);
+        updateRenderTextures();
+        if (player != nullptr)
+            player->cam.cam.offset = { SCREENWIDTH/2.0f, SCREENHEIGHT/2.0f };
+    }
+    if (Settings::isFullscreen ^ IsWindowFullscreen()) toggleFullscreen();
+    SetMasterVolume(1.0f * Settings::sounds);
+    SetTargetFPS(Settings::fps);
+}
+
+void hideSettingsMenu() {
+    settingsOpen = false;
+    if (!IsCursorHidden() && currentScene == GAME) HideCursor();
+    Settings::save();
+    applySettings();
+    paused = false;
 }

@@ -9,7 +9,7 @@ uniform vec2 shockwaveCenter = vec2(0.5, 0.5);  // Center of the shockwave in UV
 uniform float time = 3.0;            // Time since shockwave started (0.0 to 1.0)
 uniform float strength = 0.2;  // Distortion strength
 uniform float frequency = 10.0; // Number of wave rings
-uniform float speed = 2.5;    // Expansion speed
+uniform float speed = 1.5;    // Expansion speed
 
 const float thickness = 0.005;
 const float smoothing = 0.1;

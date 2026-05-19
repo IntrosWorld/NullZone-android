@@ -22,29 +22,6 @@ int manhattanDistance(Vector2 from, Vector2 to) {
 }
 
 float lerpAngle(float from, float to, float rate) {
-    /*float result;
-    if (from < 0) from += 2*PI;
-    if (from > 2*PI) from -= 2*PI;
-    if (to < 0) to += 2*PI;
-    if (to > 2*PI) to -= 2*PI;
-
-    float diff = from - to;
-
-    if(diff < -PI) {
-        to += 2*PI;
-        result = Lerp(from, to ,value);
-        if(result >= 2*PI) result -= 2*PI;
-    } else if(diff > PI) {
-        to -= 2*PI;
-        result = Lerp(from, to ,value);
-        if(result < 0) result += 2*PI;
-    } else {
-        result = Lerp(from, to, value);
-    }
-
-
-    return result;*/
-    //TODO:: Make framerate indepenndent
     float difference = fabs(to - from);
     if (difference > PI)
     {

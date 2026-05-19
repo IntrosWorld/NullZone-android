@@ -1,3 +1,5 @@
+#pragma once
+
 void drawMenuBackground(std::string menuName, bool clear = true) {
     if (clear) ClearBackground(backgroundColour);
     DrawTextPro(GetFontDefault(), menuName.c_str(), {20, SCREENHEIGHT - 20}, {0,0}, -90, 80, 10, foregroundColour2);
@@ -64,3 +66,12 @@ int drawLevelButtons(Rectangle rect, int numButtons, int columns) {
     }
     return -1;
 }
+
+void drawSlider(Rectangle rect, int* val, int del, int textSize) {
+    float sensitivity = 0.8f;
+    DrawRectangleRec(rect, backgroundColour2);
+    if (drawButton({rect.x, rect.y, rect.height, rect.height}, "<", textSize, foregroundColour2)) *val -= del;
+    if (drawButton({rect.x + rect.width - rect.height, rect.y, rect.height, rect.height}, ">", textSize, foregroundColour2)) *val += del;
+    drawButton(rect, std::to_string(*val), textSize, foregroundColour2);
+    if (IsMouseButtonDown(0) && CheckCollisionPointRec(GetMousePosition(), rect)) *val += GetMouseDelta().x * sensitivity;
+} 
