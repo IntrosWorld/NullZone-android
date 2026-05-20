@@ -2,6 +2,7 @@
 
 #include "raylib.h"
 #include "raymath.h"
+#include <algorithm>
 #include <array>
 #include <string>
 
@@ -96,18 +97,15 @@ inline Vector2 TouchControls::fireCenter() const {
 }
 
 inline Vector2 TouchControls::dashCenter() const {
-    Vector2 fire = fireCenter();
-    return {fire.x - fireRadius - buttonRadius - 20.0f, fire.y + 6.0f};
+    return customDash;
 }
 
 inline Vector2 TouchControls::grenadeCenter() const {
-    Vector2 fire = fireCenter();
-    return {fire.x - fireRadius * 0.65f, fire.y - fireRadius - buttonRadius - 14.0f};
+    return customGrenade;
 }
 
 inline Vector2 TouchControls::reloadCenter() const {
-    Vector2 fire = fireCenter();
-    return {fire.x + fireRadius * 0.35f, fire.y - fireRadius - buttonRadius - 18.0f};
+    return customReload;
 }
 
 inline Vector2 TouchControls::pickupCenter() const {
@@ -144,12 +142,14 @@ inline void TouchControls::ensureLayout() {
 
     if (!layoutReady) {
         customMove = {padRadius + base * 0.075f, sh - padRadius - base * 0.075f};
-        customFire = {sw - fireRadius - 28.0f, sh - fireRadius - 28.0f};
-        customDash = {customFire.x - fireRadius - buttonRadius - 20.0f, customFire.y + 6.0f};
-        customGrenade = {customFire.x - fireRadius * 0.65f, customFire.y - fireRadius - buttonRadius - 14.0f};
-        customReload = {customFire.x + fireRadius * 0.35f, customFire.y - fireRadius - buttonRadius - 18.0f};
-        customPickup = {customFire.x - fireRadius - buttonRadius - 32.0f, customFire.y - fireRadius - 8.0f};
-        customAim = {sw - base * 0.24f, sh * 0.48f};
+        float right = sw - std::max(58.0f, base * 0.095f);
+        float actionColumn = sw - std::max(164.0f, base * 0.285f);
+        customFire = {right, sh - fireRadius - std::max(36.0f, base * 0.070f)};
+        customDash = {actionColumn, sh - buttonRadius - std::max(20.0f, base * 0.034f)};
+        customPickup = {actionColumn, customDash.y - buttonRadius * 2.08f};
+        customGrenade = {actionColumn, customPickup.y - buttonRadius * 2.08f};
+        customReload = {right, customGrenade.y};
+        customAim = {sw - std::max(132.0f, base * 0.230f), std::max(base * 0.30f, sh * 0.42f)};
         customPause = {sw - buttonRadius * 0.65f - 18.0f, buttonRadius * 0.65f + 18.0f};
         layoutReady = true;
     }
