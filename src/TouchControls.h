@@ -27,6 +27,8 @@ private:
     Vector2 aimOrigin = {0, 0};
     Vector2 aimKnob = {0, 0};
     Vector2 lastAimTouch = {0, 0};
+    Vector2 aimStartTouch = {0, 0};
+    Vector2 aimStartVector = {1, 0};
     int moveTouchId = -1;
     int aimTouchId = -1;
     bool moveActive = false;
@@ -195,10 +197,13 @@ inline void TouchControls::processPoint(Vector2 pos, bool allowMovement) {
         moveActive = true;
         moveTouchId = 0;
     } else if (aimWasHeld || pointInCircle(pos, aimOrigin, aimRadius * 2.15f)) {
-        if (aimWasHeld) {
-            Vector2 drag = Vector2Subtract(pos, lastAimTouch);
+        if (!aimWasHeld) {
+            aimStartTouch = pos;
+            aimStartVector = Vector2LengthSqr(aimVector) > 0.01f ? Vector2Normalize(aimVector) : Vector2{1, 0};
+        } else {
+            Vector2 drag = Vector2Subtract(pos, aimStartTouch);
             if (Vector2LengthSqr(drag) > 0.25f) {
-                Vector2 adjusted = Vector2Add(Vector2Scale(aimVector, aimRadius), drag);
+                Vector2 adjusted = Vector2Add(Vector2Scale(aimStartVector, aimRadius * 0.28f), Vector2Scale(drag, 3.2f));
                 if (Vector2LengthSqr(adjusted) > 0.01f) aimVector = Vector2Normalize(adjusted);
             }
         }
