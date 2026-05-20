@@ -169,6 +169,7 @@ inline void TouchControls::processPoint(Vector2 pos, bool allowMovement) {
         return;
     }
     if (pointInCircle(pos, fireCenter(), fireRadius)) {
+        if (!previous[(size_t)TouchAction::Fire]) TraceLog(LOG_INFO, "TOUCH: Fire button down");
         setAction(TouchAction::Fire, true);
         return;
     }

@@ -244,7 +244,7 @@ inline void Player::handleMovement() {
         if (sprite.frame == 3 || sprite.frame == 7) {
             if (!footStepFlag) {
                 footStepFlag = true;
-                soundManager.playSoundWithVarPitch(SOUNDS::ALT_FOOT);
+                soundManager.playSoundWithVarPitch(SOUNDS::FOOT);
             }
         } else {
             footStepFlag = false;

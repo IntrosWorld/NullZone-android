@@ -25,6 +25,9 @@ void toggleFullscreen();
 void drawTimer();
 void drawPauseMenu();
 void drawLevelIntro();
+void updateAudioDebugPanel();
+void drawAudioDebugPanel();
+Rectangle getAudioDebugButtonRect(int index);
 Rectangle getTextureRect(const Texture& tex);
 void showSettingsMenu();
 void applySettings();
@@ -121,6 +124,14 @@ float transitionTime = 0.5f;
 screens nextScene = LOADING;
 
 bool settingsOpen = false;
+#if defined(PLATFORM_ANDROID)
+bool audioDebugPointerWasDown = false;
+int audioDebugLastPressed = -1;
+float audioDebugLastFlash = 0.0f;
+int audioDebugStartupCount = 0;
+double audioDebugNextStartup = 0.0;
+bool audioDebugMainSeen = false;
+#endif
 
 RenderTexture2D minimap;
 RenderTexture2D mainDrawPass;
@@ -248,6 +259,7 @@ inline void Game::loadLevel(int level) {
 
 inline void Game::update()
 {
+    soundManager.update();
 #if !defined(PLATFORM_ANDROID)
     if (IsKeyPressed(KEY_F11)) toggleFullscreen();
     if (IsKeyPressed(KEY_K)) {
@@ -286,8 +298,17 @@ inline void Game::update()
         gridTimer += GetFrameTime();
         SetShaderValue(shaderManager[SHADER::GRID], SHADER_LOCS::GRID_TIME, &gridTimer, SHADER_UNIFORM_FLOAT);
 #if defined(PLATFORM_ANDROID)
-        if (!isTransitioning && mobileAnyPress()) {
-            startTransition(LEVELSELECT);
+        updateAudioDebugPanel();
+        if (!audioDebugMainSeen) {
+            audioDebugMainSeen = true;
+            audioDebugStartupCount = 0;
+            audioDebugNextStartup = GetTime() + 0.85;
+        }
+        if (audioDebugStartupCount < 3 && GetTime() >= audioDebugNextStartup) {
+            TraceLog(LOG_INFO, "AUDIO TEST: delayed startup cue %d", audioDebugStartupCount + 1);
+            soundManager.playSoundWithVarPitch((int)SOUNDS::TEST_TONE);
+            audioDebugStartupCount++;
+            audioDebugNextStartup = GetTime() + 1.15;
         }
 #endif
         if (IsKeyPressed(KEY_ENTER)) {
@@ -393,6 +414,7 @@ inline void Game::draw()
         drawMenuBackground("NULLZONE", false);
 #if defined(PLATFORM_ANDROID)
         {
+            drawAudioDebugPanel();
             if(drawButton(getMobileStartButtonRect(), "START", 24, foregroundColour)) startTransition(LEVELSELECT);
         }
 #else
@@ -570,7 +592,9 @@ void applyAreaDamage(Vector2 position, float damage, float radius) {
         player->cam.shakeExplosion(Vector2Distance(player->position, position));
         float distance = Vector2DistanceSqr(player->position, position);
         distance = Clamp(distance / 22500, 0, 0.8);
+#if !defined(PLATFORM_ANDROID)
         SetSoundVolume(soundManager.getSound(SOUNDS::EXPLOSION), 1 - distance);
+#endif
         soundManager.playSoundWithVarPitch(SOUNDS::EXPLOSION);
     }
 
@@ -615,21 +639,27 @@ void drawGameOverScreen() {
     if (gameWon) {
         DrawText("LEVEL CLEARED", SCREENWIDTH/2 - MeasureText("LEVEL CLEARED", 60)/2, SCREENHEIGHT/2 - 70, 60, foregroundColour);
 #if defined(PLATFORM_ANDROID)
-        DrawText("Tap FIRE to return", SCREENWIDTH/2 - MeasureText("Tap FIRE to return", 30)/2, SCREENHEIGHT/2, 30, WHITE);
+        DrawText("Return to sector select", SCREENWIDTH/2 - MeasureText("Return to sector select", 30)/2, SCREENHEIGHT/2, 30, WHITE);
+        Rectangle retry = {SCREENWIDTH / 2.0f - 150.0f, SCREENHEIGHT / 2.0f + 54.0f, 300.0f, 78.0f};
+        if (drawButton(retry, "SECTORS", 28, foregroundColour)) startTransition(LEVELSELECT);
 #else
         DrawText("Press E to return", SCREENWIDTH/2 - MeasureText("Press E to return", 30)/2, SCREENHEIGHT/2, 30, WHITE);
 #endif
     } else {
         DrawText("GAME OVER", SCREENWIDTH/2 - MeasureText("GAME OVER", 60)/2, SCREENHEIGHT/2 - 70, 60, foregroundColour);
 #if defined(PLATFORM_ANDROID)
-        DrawText("Tap FIRE to retry", SCREENWIDTH/2 - MeasureText("Tap FIRE to retry", 30)/2, SCREENHEIGHT/2, 30, WHITE);
+        DrawText("Try the sector again", SCREENWIDTH/2 - MeasureText("Try the sector again", 30)/2, SCREENHEIGHT/2, 30, WHITE);
+        Rectangle retry = {SCREENWIDTH / 2.0f - 150.0f, SCREENHEIGHT / 2.0f + 54.0f, 300.0f, 78.0f};
+        if (drawButton(retry, "RETRY", 30, foregroundColour)) startTransition(LEVELSELECT);
 #else
         DrawText("Press E to retry", SCREENWIDTH/2 - MeasureText("Press E to retry", 30)/2, SCREENHEIGHT/2, 30, WHITE);
 #endif
     }
+#if !defined(PLATFORM_ANDROID)
     if (input.getButton("Retry", BUTTON_STATE::RELEASED)) {
         startTransition(LEVELSELECT);
     }
+#endif
 }
 
 void startTransition(screens _nextScene) {
@@ -740,6 +770,90 @@ void drawPauseMenu() {
     };
 }
 
+Rectangle getAudioDebugButtonRect(int index) {
+#if defined(PLATFORM_ANDROID)
+    int columns = 3;
+    float panelW = std::min(SCREENWIDTH * 0.62f, 760.0f);
+    float panelX = SCREENWIDTH * 0.5f - panelW * 0.5f;
+    float panelY = SCREENHEIGHT * 0.18f;
+    float titleH = 34.0f;
+    float gap = 10.0f;
+    float buttonH = std::max(46.0f, std::min(62.0f, SCREENHEIGHT * 0.065f));
+    float buttonW = (panelW - gap * (columns - 1)) / columns;
+    int col = index % columns;
+    int row = index / columns;
+    return {
+        panelX + col * (buttonW + gap),
+        panelY + titleH + row * (buttonH + gap),
+        buttonW,
+        buttonH
+    };
+#else
+    (void)index;
+    return {0, 0, 0, 0};
+#endif
+}
+
+void updateAudioDebugPanel() {
+#if defined(PLATFORM_ANDROID)
+    bool down = IsMouseButtonDown(MOUSE_BUTTON_LEFT);
+    Vector2 pos = GetMousePosition();
+    if (GetTouchPointCount() > 0) pos = GetTouchPosition(0);
+    if (pos.x >= 0.0f && pos.x <= 1.5f && pos.y >= 0.0f && pos.y <= 1.5f) {
+        pos = {pos.x * GetScreenWidth(), pos.y * GetScreenHeight()};
+    }
+
+    if (down && !audioDebugPointerWasDown) {
+        TraceLog(LOG_INFO, "AUDIO TEST: pointer down %.1f %.1f", pos.x, pos.y);
+        for (int i = 0; i < 13; i++) {
+            if (CheckCollisionPointRec(pos, getAudioDebugButtonRect(i))) {
+                audioDebugLastPressed = i;
+                audioDebugLastFlash = 0.45f;
+                TraceLog(LOG_INFO, "AUDIO TEST: update button %d %s", i, soundManager.soundName(i));
+                soundManager.playSoundWithVarPitch(i);
+                break;
+            }
+        }
+    }
+
+    audioDebugPointerWasDown = down;
+    if (audioDebugLastFlash > 0.0f) audioDebugLastFlash -= GetFrameTime();
+#endif
+}
+
+void drawAudioDebugPanel() {
+#if defined(PLATFORM_ANDROID)
+    const int soundCount = 13;
+    int columns = 3;
+    int rows = (soundCount + columns - 1) / columns;
+    float panelW = std::min(SCREENWIDTH * 0.62f, 760.0f);
+    float panelX = SCREENWIDTH * 0.5f - panelW * 0.5f;
+    float panelY = SCREENHEIGHT * 0.18f;
+    float titleH = 34.0f;
+    float gap = 10.0f;
+    float buttonH = std::max(46.0f, std::min(62.0f, SCREENHEIGHT * 0.065f));
+    int labelSize = (int)std::max(14.0f, std::min(20.0f, buttonH * 0.34f));
+    float panelH = titleH + rows * buttonH + (rows + 1) * gap + 34.0f;
+
+    DrawRectangleRec({panelX - 14.0f, panelY - 12.0f, panelW + 28.0f, panelH}, Fade(BLACK, 0.45f));
+    DrawRectangleLinesEx({panelX - 14.0f, panelY - 12.0f, panelW + 28.0f, panelH}, 1, Fade(foregroundColour, 0.7f));
+    DrawText("AUDIO TEST", (int)panelX, (int)panelY, 24, foregroundColour);
+    const char* status = audioDebugLastPressed >= 0 ? TextFormat("LAST: %s", soundManager.soundName(audioDebugLastPressed)) : "LAST: NONE";
+    DrawText(status, (int)panelX + 160, (int)panelY + 4, 18, Fade(WHITE, 0.78f));
+    DrawText("JAVA SOUNDPOOL", (int)panelX, (int)(panelY + panelH - 30.0f), 16, Fade(WHITE, 0.65f));
+
+    for (int i = 0; i < soundCount; i++) {
+        Rectangle btn = getAudioDebugButtonRect(i);
+        Color colour = (i == audioDebugLastPressed && audioDebugLastFlash > 0.0f) ? WHITE : foregroundColour;
+        bool hovered = CheckCollisionPointRec(GetMousePosition(), btn);
+        DrawRectangleLinesEx(btn, 1, colour);
+        DrawRectangleRec(btn, hovered ? Fade(colour, 0.32f) : Fade(colour, 0.18f));
+        int tw = MeasureText(soundManager.soundName(i), labelSize);
+        DrawText(soundManager.soundName(i), (int)(btn.x + btn.width * 0.5f - tw * 0.5f), (int)(btn.y + btn.height * 0.5f - labelSize * 0.5f), labelSize, colour);
+    }
+#endif
+}
+
 void drawLevelIntro() {
     levelIntroTimer += GetFrameTime();
     float t = levelIntroTimer / levelIntroTime;
@@ -822,7 +936,6 @@ void applySettings() {
     Settings::resX = SCREENWIDTH;
     Settings::resY = SCREENHEIGHT;
     Settings::isFullscreen = true;
-    SetMasterVolume(1.0f * Settings::sounds);
     SetTargetFPS(Settings::fps);
     return;
 #else

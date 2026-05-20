@@ -28,12 +28,12 @@ target_include_directories(main PRIVATE
 
 add_library(raylib STATIC IMPORTED)
 set_target_properties(raylib PROPERTIES
-    IMPORTED_LOCATION "${RAYLIB_PATH}/src/libraylib.a"
+    IMPORTED_LOCATION "${RAYLIB_PATH}/src/lib/${ANDROID_ABI}/libraylib.a"
 )
 
 target_link_options(main PRIVATE
     "-u" "ANativeActivity_onCreate"
-    "-Wl,--whole-archive" "${RAYLIB_PATH}/src/libraylib.a" "-Wl,--no-whole-archive"
+    "-Wl,--whole-archive" "${RAYLIB_PATH}/src/lib/${ANDROID_ABI}/libraylib.a" "-Wl,--no-whole-archive"
 )
 
 target_link_libraries(main PRIVATE
