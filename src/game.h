@@ -248,6 +248,7 @@ inline void Game::loadLevel(int level) {
 
 inline void Game::update()
 {
+    soundManager.update();
 #if !defined(PLATFORM_ANDROID)
     if (IsKeyPressed(KEY_F11)) toggleFullscreen();
     if (IsKeyPressed(KEY_K)) {
@@ -285,11 +286,6 @@ inline void Game::update()
     case MAIN:
         gridTimer += GetFrameTime();
         SetShaderValue(shaderManager[SHADER::GRID], SHADER_LOCS::GRID_TIME, &gridTimer, SHADER_UNIFORM_FLOAT);
-#if defined(PLATFORM_ANDROID)
-        if (!isTransitioning && mobileAnyPress()) {
-            startTransition(LEVELSELECT);
-        }
-#endif
         if (IsKeyPressed(KEY_ENTER)) {
             lvlMaker.newLevel();
             currentScene = LEVELMAKER;
@@ -392,9 +388,7 @@ inline void Game::draw()
         DrawRectangle(0, 0, SCREENWIDTH, SCREENHEIGHT, Fade(BLACK, 0.1));
         drawMenuBackground("NULLZONE", false);
 #if defined(PLATFORM_ANDROID)
-        {
-            if(drawButton(getMobileStartButtonRect(), "START", 24, foregroundColour)) startTransition(LEVELSELECT);
-        }
+        if(drawButton(getMobileStartButtonRect(), "START", 24, foregroundColour)) startTransition(LEVELSELECT);
 #else
         if(drawButton({SCREENWIDTH - 120.0f, SCREENHEIGHT - 120.0f, 100, 100}, "START", 20, foregroundColour)) startTransition(LEVELSELECT);
 #endif
@@ -570,7 +564,9 @@ void applyAreaDamage(Vector2 position, float damage, float radius) {
         player->cam.shakeExplosion(Vector2Distance(player->position, position));
         float distance = Vector2DistanceSqr(player->position, position);
         distance = Clamp(distance / 22500, 0, 0.8);
+#if !defined(PLATFORM_ANDROID)
         SetSoundVolume(soundManager.getSound(SOUNDS::EXPLOSION), 1 - distance);
+#endif
         soundManager.playSoundWithVarPitch(SOUNDS::EXPLOSION);
     }
 
@@ -615,21 +611,27 @@ void drawGameOverScreen() {
     if (gameWon) {
         DrawText("LEVEL CLEARED", SCREENWIDTH/2 - MeasureText("LEVEL CLEARED", 60)/2, SCREENHEIGHT/2 - 70, 60, foregroundColour);
 #if defined(PLATFORM_ANDROID)
-        DrawText("Tap FIRE to return", SCREENWIDTH/2 - MeasureText("Tap FIRE to return", 30)/2, SCREENHEIGHT/2, 30, WHITE);
+        DrawText("Return to sector select", SCREENWIDTH/2 - MeasureText("Return to sector select", 30)/2, SCREENHEIGHT/2, 30, WHITE);
+        Rectangle retry = {SCREENWIDTH / 2.0f - 150.0f, SCREENHEIGHT / 2.0f + 54.0f, 300.0f, 78.0f};
+        if (drawButton(retry, "SECTORS", 28, foregroundColour)) startTransition(LEVELSELECT);
 #else
         DrawText("Press E to return", SCREENWIDTH/2 - MeasureText("Press E to return", 30)/2, SCREENHEIGHT/2, 30, WHITE);
 #endif
     } else {
         DrawText("GAME OVER", SCREENWIDTH/2 - MeasureText("GAME OVER", 60)/2, SCREENHEIGHT/2 - 70, 60, foregroundColour);
 #if defined(PLATFORM_ANDROID)
-        DrawText("Tap FIRE to retry", SCREENWIDTH/2 - MeasureText("Tap FIRE to retry", 30)/2, SCREENHEIGHT/2, 30, WHITE);
+        DrawText("Try the sector again", SCREENWIDTH/2 - MeasureText("Try the sector again", 30)/2, SCREENHEIGHT/2, 30, WHITE);
+        Rectangle retry = {SCREENWIDTH / 2.0f - 150.0f, SCREENHEIGHT / 2.0f + 54.0f, 300.0f, 78.0f};
+        if (drawButton(retry, "RETRY", 30, foregroundColour)) startTransition(LEVELSELECT);
 #else
         DrawText("Press E to retry", SCREENWIDTH/2 - MeasureText("Press E to retry", 30)/2, SCREENHEIGHT/2, 30, WHITE);
 #endif
     }
+#if !defined(PLATFORM_ANDROID)
     if (input.getButton("Retry", BUTTON_STATE::RELEASED)) {
         startTransition(LEVELSELECT);
     }
+#endif
 }
 
 void startTransition(screens _nextScene) {
@@ -822,7 +824,6 @@ void applySettings() {
     Settings::resX = SCREENWIDTH;
     Settings::resY = SCREENHEIGHT;
     Settings::isFullscreen = true;
-    SetMasterVolume(1.0f * Settings::sounds);
     SetTargetFPS(Settings::fps);
     return;
 #else
