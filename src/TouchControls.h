@@ -194,7 +194,7 @@ inline void TouchControls::processPoint(Vector2 pos, bool allowMovement) {
         moveVector = Vector2Scale(moveVector, 1.0f / padRadius);
         moveActive = true;
         moveTouchId = 0;
-    } else if (pointInCircle(pos, aimOrigin, aimRadius * 1.35f)) {
+    } else if (aimWasHeld || pointInCircle(pos, aimOrigin, aimRadius * 2.15f)) {
         if (aimWasHeld) {
             Vector2 drag = Vector2Subtract(pos, lastAimTouch);
             if (Vector2LengthSqr(drag) > 0.25f) {
@@ -206,17 +206,6 @@ inline void TouchControls::processPoint(Vector2 pos, bool allowMovement) {
         aimActive = true;
         aimWasHeld = true;
         aimKnob = Vector2Add(aimOrigin, Vector2Scale(Vector2Normalize(aimVector), aimRadius * 0.55f));
-    } else if (pos.x >= sw * 0.45f) {
-        if (aimWasHeld) {
-            Vector2 drag = Vector2Subtract(pos, lastAimTouch);
-            if (Vector2LengthSqr(drag) > 0.25f) {
-                Vector2 adjusted = Vector2Add(Vector2Scale(aimVector, aimRadius), drag);
-                if (Vector2LengthSqr(adjusted) > 0.01f) aimVector = Vector2Normalize(adjusted);
-            }
-            lastAimTouch = pos;
-            aimActive = true;
-            aimTouchId = 0;
-        }
     }
 }
 
