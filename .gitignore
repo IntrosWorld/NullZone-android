@@ -6,6 +6,9 @@
 
 # Build folders
 /build/
+/.gradle/
+/app/build/
+/local.properties
 
 # Visual Studio Code settings (optional)
 .vscode/

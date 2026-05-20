@@ -46,12 +46,21 @@ public:
 };
 
 inline ShaderManager::ShaderManager() {
+#if defined(PLATFORM_ANDROID)
+    paths[(int)SHADER::BLUR] = "shaders/android/blur.glsl";
+    paths[(int)SHADER::VIGNETTE] = "shaders/android/vignette.glsl";
+    paths[(int)SHADER::BRIGHT_EXTRACTOR] = "shaders/android/brightExtractor.glsl";
+    paths[(int)SHADER::FLASH] = "shaders/android/flash.glsl";
+    paths[(int)SHADER::SHOCKWAVE] = "shaders/android/shockwave.glsl";
+    paths[(int)SHADER::GRID] = "shaders/android/grid.glsl";
+#else
     paths[(int)SHADER::BLUR] = "shaders/blur.glsl";
     paths[(int)SHADER::VIGNETTE] = "shaders/vignette.glsl";
     paths[(int)SHADER::BRIGHT_EXTRACTOR] = "shaders/brightExtractor.glsl";
     paths[(int)SHADER::FLASH] = "shaders/flash.glsl";
     paths[(int)SHADER::SHOCKWAVE] = "shaders/shockwave.glsl";
     paths[(int)SHADER::GRID] = "shaders/grid.glsl";
+#endif
     
     i = 0;
 }

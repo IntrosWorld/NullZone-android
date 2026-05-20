@@ -16,6 +16,9 @@ namespace Settings
     int bloomStrength;
     
     void save() {
+#if defined(PLATFORM_ANDROID)
+        return;
+#else
         std::ofstream file("settings.txt");
         file << resX << std::endl;
         file << resY << std::endl;
@@ -26,9 +29,20 @@ namespace Settings
         file << shadersEnabled << std::endl;
         file << bloomStrength << std::endl;
         file.close();
+#endif
     }
 
     void initialiseDefaults() {
+#if defined(PLATFORM_ANDROID)
+        fps = 60;
+        isFullscreen = true;
+        sounds = true;
+        resX = GetScreenWidth() > 0 ? GetScreenWidth() : 1280;
+        resY = GetScreenHeight() > 0 ? GetScreenHeight() : 720;
+        showFPS = false;
+        shadersEnabled = true;
+        bloomStrength = 25;
+#else
         fps = 144;  //GetMonitorRefreshRate(GetCurrentMonitor());
         isFullscreen = false;
         sounds = true;
@@ -37,10 +51,15 @@ namespace Settings
         showFPS = false;
         shadersEnabled = true;
         bloomStrength = 40;
+#endif
         save();
     }
 
     void load() {
+#if defined(PLATFORM_ANDROID)
+        initialiseDefaults();
+        return;
+#else
         std::ifstream file("settings.txt");
         if (!file.is_open()) {
             initialiseDefaults();
@@ -55,6 +74,7 @@ namespace Settings
         file >> shadersEnabled;
         file >> bloomStrength;
         file.close();
+#endif
     }
 
     bool drawSettings() {

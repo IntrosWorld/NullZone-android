@@ -7,21 +7,46 @@ void drawMenuBackground(std::string menuName, bool clear = true) {
 
 bool drawButton(Rectangle rect, std::string text, int textSize, Color colour) {
     bool hovered = CheckCollisionPointRec(GetMousePosition(), rect);
+    bool tapped = false;
+#if defined(PLATFORM_ANDROID)
+    Vector2 mouse = GetMousePosition();
+    if (mouse.x >= 0.0f && mouse.x <= 1.5f && mouse.y >= 0.0f && mouse.y <= 1.5f) {
+        mouse = {mouse.x * GetScreenWidth(), mouse.y * GetScreenHeight()};
+    }
+    if (CheckCollisionPointRec(mouse, rect)) hovered = true;
+    if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && CheckCollisionPointRec(mouse, rect)) {
+        hovered = true;
+        tapped = true;
+    }
+    if (IsGestureDetected(GESTURE_TAP)) {
+        Vector2 touch = GetTouchPosition(0);
+        if (touch.x >= 0.0f && touch.x <= 1.5f && touch.y >= 0.0f && touch.y <= 1.5f) {
+            touch = {touch.x * GetScreenWidth(), touch.y * GetScreenHeight()};
+        }
+        tapped = CheckCollisionPointRec(touch, rect);
+        hovered = hovered || tapped;
+    }
+#endif
     DrawRectangleLinesEx(rect, 1, colour);
     DrawRectangleRec(rect, hovered ? Fade(colour, 0.3) : Fade(colour, 0.2));
     float textDrawX = rect.x + rect.width/2 - MeasureText(text.c_str(), textSize)/2;
     float textDrawY = rect.y + rect.height/2 - textSize/2;
     DrawText(text.c_str(), textDrawX, textDrawY, textSize, colour);
-    return hovered && IsMouseButtonReleased(0);
+    bool released = IsMouseButtonReleased(0);
+#if defined(PLATFORM_ANDROID)
+    return tapped;
+#endif
+    return hovered && released;
 }
 
 int drawLevelButtons(Rectangle rect, int numButtons, int columns) {
     Vector2 mouse = GetMousePosition();
 
-    float spacing = 80.0f;
-    float baseSize = 60.0f;
-
     int rows = (numButtons + columns - 1) / columns;
+    float cellW = rect.width / (float)columns;
+    float cellH = rect.height / (float)rows;
+    float spacing = (cellW < cellH ? cellW : cellH) * 0.95f;
+    float baseSize = spacing * 0.72f;
 
     float gridWidth = columns * spacing;
     float gridHeight = rows * spacing;
