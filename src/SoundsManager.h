@@ -6,13 +6,13 @@
 extern "C" struct android_app* GetAndroidApp(void);
 #endif
 
-enum class SOUNDS { PISTOL, SMG, RIFLE, SHOTGUN, SNIPER, RPG, WALKING, EXPLOSION, HIT, PICKUP, FOOT, ALT_FOOT, TEST_TONE };
+enum class SOUNDS { PISTOL, SMG, RIFLE, SHOTGUN, SNIPER, RPG, WALKING, EXPLOSION, HIT, PICKUP, FOOT, ALT_FOOT };
 
 class SoundsManager {
 private:
     static const int numAliases = 10;
     static const int soundAliasCount = 12;
-    static const int numSounds = 13;
+    static const int numSounds = 12;
     Sound sounds[numSounds] = {};
     Sound soundAliases[soundAliasCount][numAliases] = {};
     int currentPlayingAlias[soundAliasCount] = {};
@@ -65,7 +65,6 @@ SoundsManager::SoundsManager() {
     paths[(int)SOUNDS::PICKUP] = "audio/pickup.wav";
     paths[(int)SOUNDS::FOOT] = "audio/footstep.wav";
     paths[(int)SOUNDS::ALT_FOOT] = "audio/footstep1.wav";
-    paths[(int)SOUNDS::TEST_TONE] = "audio/test_tone.wav";
 }
 
 inline void SoundsManager::loadSounds() {
@@ -255,7 +254,7 @@ inline const char* SoundsManager::soundName(int id) const {
     static const char* names[numSounds] = {
         "PISTOL", "SMG", "RIFLE", "SHOTGUN",
         "SNIPER", "RPG", "WALK", "EXPLODE",
-        "HIT", "PICKUP", "FOOT", "FOOT 2", "TONE"
+        "HIT", "PICKUP", "FOOT", "FOOT 2"
     };
     if (id < 0 || id >= numSounds) return "UNKNOWN";
     return names[id];
@@ -265,7 +264,6 @@ inline float SoundsManager::soundVolume(int id) const {
 #if defined(PLATFORM_ANDROID)
     if (id == (int)SOUNDS::FOOT) return 1.0f;
     if (id == (int)SOUNDS::ALT_FOOT) return 1.0f;
-    if (id == (int)SOUNDS::TEST_TONE) return 0.85f;
     return 1.0f;
 #else
     (void)id;
@@ -390,7 +388,6 @@ inline void SoundsManager::loadData() {
     }
     isLoading = false;
     soundsLoaded = true;
-    playAndroidSound((int)SOUNDS::TEST_TONE, 1.0f);
 #else
     for (int i = 0; i < numSounds; i++) {
         sounds[i] = LoadSound(paths[i].c_str());

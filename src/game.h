@@ -25,9 +25,6 @@ void toggleFullscreen();
 void drawTimer();
 void drawPauseMenu();
 void drawLevelIntro();
-void updateAudioDebugPanel();
-void drawAudioDebugPanel();
-Rectangle getAudioDebugButtonRect(int index);
 Rectangle getTextureRect(const Texture& tex);
 void showSettingsMenu();
 void applySettings();
@@ -124,14 +121,6 @@ float transitionTime = 0.5f;
 screens nextScene = LOADING;
 
 bool settingsOpen = false;
-#if defined(PLATFORM_ANDROID)
-bool audioDebugPointerWasDown = false;
-int audioDebugLastPressed = -1;
-float audioDebugLastFlash = 0.0f;
-int audioDebugStartupCount = 0;
-double audioDebugNextStartup = 0.0;
-bool audioDebugMainSeen = false;
-#endif
 
 RenderTexture2D minimap;
 RenderTexture2D mainDrawPass;
@@ -297,20 +286,6 @@ inline void Game::update()
     case MAIN:
         gridTimer += GetFrameTime();
         SetShaderValue(shaderManager[SHADER::GRID], SHADER_LOCS::GRID_TIME, &gridTimer, SHADER_UNIFORM_FLOAT);
-#if defined(PLATFORM_ANDROID)
-        updateAudioDebugPanel();
-        if (!audioDebugMainSeen) {
-            audioDebugMainSeen = true;
-            audioDebugStartupCount = 0;
-            audioDebugNextStartup = GetTime() + 0.85;
-        }
-        if (audioDebugStartupCount < 3 && GetTime() >= audioDebugNextStartup) {
-            TraceLog(LOG_INFO, "AUDIO TEST: delayed startup cue %d", audioDebugStartupCount + 1);
-            soundManager.playSoundWithVarPitch((int)SOUNDS::TEST_TONE);
-            audioDebugStartupCount++;
-            audioDebugNextStartup = GetTime() + 1.15;
-        }
-#endif
         if (IsKeyPressed(KEY_ENTER)) {
             lvlMaker.newLevel();
             currentScene = LEVELMAKER;
@@ -413,10 +388,7 @@ inline void Game::draw()
         DrawRectangle(0, 0, SCREENWIDTH, SCREENHEIGHT, Fade(BLACK, 0.1));
         drawMenuBackground("NULLZONE", false);
 #if defined(PLATFORM_ANDROID)
-        {
-            drawAudioDebugPanel();
-            if(drawButton(getMobileStartButtonRect(), "START", 24, foregroundColour)) startTransition(LEVELSELECT);
-        }
+        if(drawButton(getMobileStartButtonRect(), "START", 24, foregroundColour)) startTransition(LEVELSELECT);
 #else
         if(drawButton({SCREENWIDTH - 120.0f, SCREENHEIGHT - 120.0f, 100, 100}, "START", 20, foregroundColour)) startTransition(LEVELSELECT);
 #endif
@@ -768,90 +740,6 @@ void drawPauseMenu() {
         HideCursor();
 #endif
     };
-}
-
-Rectangle getAudioDebugButtonRect(int index) {
-#if defined(PLATFORM_ANDROID)
-    int columns = 3;
-    float panelW = std::min(SCREENWIDTH * 0.62f, 760.0f);
-    float panelX = SCREENWIDTH * 0.5f - panelW * 0.5f;
-    float panelY = SCREENHEIGHT * 0.18f;
-    float titleH = 34.0f;
-    float gap = 10.0f;
-    float buttonH = std::max(46.0f, std::min(62.0f, SCREENHEIGHT * 0.065f));
-    float buttonW = (panelW - gap * (columns - 1)) / columns;
-    int col = index % columns;
-    int row = index / columns;
-    return {
-        panelX + col * (buttonW + gap),
-        panelY + titleH + row * (buttonH + gap),
-        buttonW,
-        buttonH
-    };
-#else
-    (void)index;
-    return {0, 0, 0, 0};
-#endif
-}
-
-void updateAudioDebugPanel() {
-#if defined(PLATFORM_ANDROID)
-    bool down = IsMouseButtonDown(MOUSE_BUTTON_LEFT);
-    Vector2 pos = GetMousePosition();
-    if (GetTouchPointCount() > 0) pos = GetTouchPosition(0);
-    if (pos.x >= 0.0f && pos.x <= 1.5f && pos.y >= 0.0f && pos.y <= 1.5f) {
-        pos = {pos.x * GetScreenWidth(), pos.y * GetScreenHeight()};
-    }
-
-    if (down && !audioDebugPointerWasDown) {
-        TraceLog(LOG_INFO, "AUDIO TEST: pointer down %.1f %.1f", pos.x, pos.y);
-        for (int i = 0; i < 13; i++) {
-            if (CheckCollisionPointRec(pos, getAudioDebugButtonRect(i))) {
-                audioDebugLastPressed = i;
-                audioDebugLastFlash = 0.45f;
-                TraceLog(LOG_INFO, "AUDIO TEST: update button %d %s", i, soundManager.soundName(i));
-                soundManager.playSoundWithVarPitch(i);
-                break;
-            }
-        }
-    }
-
-    audioDebugPointerWasDown = down;
-    if (audioDebugLastFlash > 0.0f) audioDebugLastFlash -= GetFrameTime();
-#endif
-}
-
-void drawAudioDebugPanel() {
-#if defined(PLATFORM_ANDROID)
-    const int soundCount = 13;
-    int columns = 3;
-    int rows = (soundCount + columns - 1) / columns;
-    float panelW = std::min(SCREENWIDTH * 0.62f, 760.0f);
-    float panelX = SCREENWIDTH * 0.5f - panelW * 0.5f;
-    float panelY = SCREENHEIGHT * 0.18f;
-    float titleH = 34.0f;
-    float gap = 10.0f;
-    float buttonH = std::max(46.0f, std::min(62.0f, SCREENHEIGHT * 0.065f));
-    int labelSize = (int)std::max(14.0f, std::min(20.0f, buttonH * 0.34f));
-    float panelH = titleH + rows * buttonH + (rows + 1) * gap + 34.0f;
-
-    DrawRectangleRec({panelX - 14.0f, panelY - 12.0f, panelW + 28.0f, panelH}, Fade(BLACK, 0.45f));
-    DrawRectangleLinesEx({panelX - 14.0f, panelY - 12.0f, panelW + 28.0f, panelH}, 1, Fade(foregroundColour, 0.7f));
-    DrawText("AUDIO TEST", (int)panelX, (int)panelY, 24, foregroundColour);
-    const char* status = audioDebugLastPressed >= 0 ? TextFormat("LAST: %s", soundManager.soundName(audioDebugLastPressed)) : "LAST: NONE";
-    DrawText(status, (int)panelX + 160, (int)panelY + 4, 18, Fade(WHITE, 0.78f));
-    DrawText("JAVA SOUNDPOOL", (int)panelX, (int)(panelY + panelH - 30.0f), 16, Fade(WHITE, 0.65f));
-
-    for (int i = 0; i < soundCount; i++) {
-        Rectangle btn = getAudioDebugButtonRect(i);
-        Color colour = (i == audioDebugLastPressed && audioDebugLastFlash > 0.0f) ? WHITE : foregroundColour;
-        bool hovered = CheckCollisionPointRec(GetMousePosition(), btn);
-        DrawRectangleLinesEx(btn, 1, colour);
-        DrawRectangleRec(btn, hovered ? Fade(colour, 0.32f) : Fade(colour, 0.18f));
-        int tw = MeasureText(soundManager.soundName(i), labelSize);
-        DrawText(soundManager.soundName(i), (int)(btn.x + btn.width * 0.5f - tw * 0.5f), (int)(btn.y + btn.height * 0.5f - labelSize * 0.5f), labelSize, colour);
-    }
-#endif
 }
 
 void drawLevelIntro() {
