@@ -23,6 +23,7 @@ void drawMinimap();
 void drawGameOverScreen();
 void toggleFullscreen();
 void drawTimer();
+void drawEnemyCounter();
 void drawPauseMenu();
 void drawLevelIntro();
 Rectangle getTextureRect(const Texture& tex);
@@ -148,13 +149,13 @@ public:
 
 #if defined(PLATFORM_ANDROID)
 inline Rectangle getMobileStartButtonRect() {
-    float buttonW = SCREENWIDTH * 0.18f;
-    if (buttonW < 180.0f) buttonW = 180.0f;
-    if (buttonW > 280.0f) buttonW = 280.0f;
-    float buttonH = SCREENHEIGHT * 0.10f;
-    if (buttonH < 72.0f) buttonH = 72.0f;
-    if (buttonH > 96.0f) buttonH = 96.0f;
-    return {SCREENWIDTH - buttonW - 28.0f, SCREENHEIGHT - buttonH - 28.0f, buttonW, buttonH};
+    float buttonW = SCREENWIDTH * 0.24f;
+    if (buttonW < 230.0f) buttonW = 230.0f;
+    if (buttonW > 360.0f) buttonW = 360.0f;
+    float buttonH = SCREENHEIGHT * 0.13f;
+    if (buttonH < 88.0f) buttonH = 88.0f;
+    if (buttonH > 118.0f) buttonH = 118.0f;
+    return {SCREENWIDTH - buttonW - 32.0f, SCREENHEIGHT - buttonH - 32.0f, buttonW, buttonH};
 }
 
 inline bool mobilePressedInRect(Rectangle rect) {
@@ -192,12 +193,11 @@ inline int mobileLevelFromGrid(Rectangle grid, int numButtons, int columns) {
     int rows = (numButtons + columns - 1) / columns;
     float cellW = grid.width / (float)columns;
     float cellH = grid.height / (float)rows;
-    if (!CheckCollisionPointRec(pos, grid)) return 0;
+    if (!CheckCollisionPointRec(pos, grid)) return -1;
     int col = (int)((pos.x - grid.x) / cellW);
     int row = (int)((pos.y - grid.y) / cellH);
     int level = row * columns + col;
-    if (level < 0) return 0;
-    if (level >= numButtons) return numButtons - 1;
+    if (level < 0 || level >= numButtons) return -1;
     return level;
 }
 #endif
@@ -297,12 +297,14 @@ inline void Game::update()
             Rectangle levelGrid = {SCREENWIDTH * 0.12f, SCREENHEIGHT * 0.12f, SCREENWIDTH * 0.78f, SCREENHEIGHT * 0.74f};
             if (!isTransitioning && mobileAnyPress()) {
                 int lvl = mobileLevelFromGrid(levelGrid, 64, 8);
-                collectibles.clear();
-                entityManager.reset();
-                loadLevel(lvl);
-                gameOver = false;
-                gameWon = false;
-                startTransition(GAME);
+                if (lvl != -1) {
+                    collectibles.clear();
+                    entityManager.reset();
+                    loadLevel(lvl);
+                    gameOver = false;
+                    gameWon = false;
+                    startTransition(GAME);
+                }
             }
         }
 #endif
@@ -499,6 +501,7 @@ inline void Game::draw()
         if (!paused && !gameOver && levelIntroTimer >= levelIntroTime) input.drawTouchControls();
         if (Settings::showFPS) DrawFPS(10, 10);
         drawTimer();
+        drawEnemyCounter();
         if (Settings::shadersEnabled) {
             BeginShaderMode(shaderManager[SHADER::VIGNETTE]);
             DrawRectangle(0, 0, SCREENWIDTH, SCREENHEIGHT, WHITE);
@@ -580,9 +583,12 @@ void slowMo(float time, float factor) {
 
 void drawMinimap() {
 #if defined(PLATFORM_ANDROID)
-    float size = 72.0f;
-    float x = 14.0f;
-    float y = SCREENHEIGHT - size - 118.0f;
+    float uiScale = std::min(SCREENWIDTH, SCREENHEIGHT) / 720.0f;
+    if (uiScale < 0.86f) uiScale = 0.86f;
+    if (uiScale > 1.20f) uiScale = 1.20f;
+    float size = 140.0f * uiScale;
+    float x = 18.0f;
+    float y = 98.0f * uiScale;
     DrawRectangleLines(x, y, size, size, WHITE);
     float startX = std::max(0.0f, player->position.x / tileDrawSize - 8);
     float startY = std::max(0.0f, player->position.y / tileDrawSize - 8);
@@ -729,27 +735,51 @@ void drawPauseMenu() {
         return;
     }
 #endif
+#if defined(PLATFORM_ANDROID)
+    float buttonW = 220.0f;
+    float buttonH = 74.0f;
+    float gap = 18.0f;
+    float x = SCREENWIDTH - buttonW - 28.0f;
+    float y = SCREENHEIGHT - buttonH - 26.0f;
+    drawButton({x, y, buttonW, buttonH}, "EXIT", 24, foregroundColour2);
+    y -= buttonH + gap;
+    if (drawButton({x, y, buttonW, buttonH}, "SETTINGS", 24, foregroundColour2)) showSettingsMenu();
+    y -= buttonH + gap;
+    if (drawButton({x, y, buttonW, buttonH}, "RESUME", 24, foregroundColour2)) {
+        paused = false;
+    }
+    y -= buttonH + gap;
+    if (drawButton({x, y, buttonW, buttonH}, "CONTROLS", 22, foregroundColour2)) input.startTouchEditor();
+#else
     drawButton({SCREENWIDTH - 160, SCREENHEIGHT - 70, 150, 60}, "EXIT", 20, foregroundColour2);
     if (drawButton({SCREENWIDTH - 160, SCREENHEIGHT - 140, 150, 60}, "SETTINGS", 20, foregroundColour2)) showSettingsMenu();
-#if defined(PLATFORM_ANDROID)
-    if (drawButton({SCREENWIDTH - 160, SCREENHEIGHT - 280, 150, 60}, "CONTROLS", 18, foregroundColour2)) input.startTouchEditor();
-#endif
     if (drawButton({SCREENWIDTH - 160, SCREENHEIGHT - 210, 150, 60}, "RESUME", 20, foregroundColour2)) {
         paused = false;
-#if !defined(PLATFORM_ANDROID)
         HideCursor();
-#endif
     };
+#endif
 }
 
 void drawLevelIntro() {
     levelIntroTimer += GetFrameTime();
     float t = levelIntroTimer / levelIntroTime;
-    float width = MeasureText(TextFormat("SECTOR %d", currentLevel), 40);
-    float width1 = MeasureText(TextFormat("ENEMIES %d", currentMapData.numEnemySpawnPositions), 10);
-    float width2 = MeasureText(TextFormat("CLEAR SECTOR IN 5 MINS"), 10);
-    float boxWidth = 300;
-    float boxHeight = 100;
+#if defined(PLATFORM_ANDROID)
+    int titleSize = 82;
+    int enemiesSize = 32;
+    int objectiveSize = 24;
+    float boxWidth = std::min(SCREENWIDTH * 0.48f, 760.0f);
+    float boxHeight = 230.0f;
+#else
+    int titleSize = 40;
+    int enemiesSize = 10;
+    int objectiveSize = 10;
+    float boxWidth = 300.0f;
+    float boxHeight = 100.0f;
+#endif
+    int displayLevel = currentLevel + 1;
+    float width = MeasureText(TextFormat("SECTOR %d", displayLevel), titleSize);
+    float width1 = MeasureText(TextFormat("ENEMIES %d", currentMapData.numEnemySpawnPositions), enemiesSize);
+    float width2 = MeasureText(TextFormat("CLEAR SECTOR IN 5 MINS"), objectiveSize);
     float T = 0.1f;
     if (t < T/2) {
         DrawRectangle(SCREENWIDTH/2 - boxWidth/2, SCREENHEIGHT/4 - boxHeight/2, boxWidth*sinf(PI*t/T), boxHeight, foregroundColour2);
@@ -766,9 +796,9 @@ void drawLevelIntro() {
         EndShaderMode();
         EndBlendMode();
         DrawRectangle(SCREENWIDTH/2 - boxWidth/2, SCREENHEIGHT/4 - boxHeight/2, boxWidth, boxHeight, Fade(BLACK, 0.5));
-        DrawText(TextFormat("SECTOR %d", currentLevel), SCREENWIDTH/2 - width/2, SCREENHEIGHT/4 - boxHeight/2 + 10, 40, foregroundColour2);
-        DrawText(TextFormat("ENEMIES %d", currentMapData.numEnemySpawnPositions), SCREENWIDTH/2 - width1/2, SCREENHEIGHT/4 - boxHeight/2 + 60, 10, foregroundColour);
-        DrawText(TextFormat("CLEAR SECTOR IN 5 MINS"), SCREENWIDTH/2 - width2/2, SCREENHEIGHT/4 - boxHeight/2 + 80, 10, Fade(WHITE, 0.7f));        
+        DrawText(TextFormat("SECTOR %d", displayLevel), SCREENWIDTH/2 - width/2, SCREENHEIGHT/4 - boxHeight/2 + 28, titleSize, foregroundColour2);
+        DrawText(TextFormat("ENEMIES %d", currentMapData.numEnemySpawnPositions), SCREENWIDTH/2 - width1/2, SCREENHEIGHT/4 - boxHeight/2 + boxHeight - 58, enemiesSize, foregroundColour);
+        DrawText(TextFormat("CLEAR SECTOR IN 5 MINS"), SCREENWIDTH/2 - width2/2, SCREENHEIGHT/4 - boxHeight/2 + boxHeight - 30, objectiveSize, Fade(WHITE, 0.7f));        
         if (t < T) {
             DrawRectangle(SCREENWIDTH/2 - boxWidth/2 + boxWidth*sinf(PI*(t-T/2)/T), SCREENHEIGHT/4 - boxHeight/2, boxWidth*(1 - sinf(PI*(t-T/2)/T)), boxHeight, foregroundColour2);
         } else if (t > 1 - T) {
@@ -793,12 +823,12 @@ void drawTimer() {
     int mins = levelTimer / 60;
     int secs = (int)levelTimer % 60;
 #if defined(PLATFORM_ANDROID)
-    int fontSize = 18;
+    int fontSize = 24;
     int width = MeasureText(TextFormat("%02d:%02d", mins, secs), fontSize);
-    float x = SCREENWIDTH - width - 82.0f;
-    float y = 18.0f;
-    DrawRectangleLines(x - 8.0f, y - 6.0f, width + 16, 32, WHITE);
-    DrawRectangle(x - 6.0f, y - 4.0f, width + 12, 28, Fade(WHITE, 0.22f));
+    float x = SCREENWIDTH - width - 118.0f;
+    float y = 16.0f;
+    DrawRectangleLines(x - 10.0f, y - 7.0f, width + 20, 40, WHITE);
+    DrawRectangle(x - 8.0f, y - 5.0f, width + 16, 36, Fade(WHITE, 0.22f));
     DrawText(TextFormat("%02d:%02d", mins, secs), x, y, fontSize, levelTimer < 60 ? foregroundColour : WHITE);
     return;
 #else
@@ -806,6 +836,20 @@ void drawTimer() {
     DrawRectangleLines(SCREENWIDTH - width - 30, 10, width + 20, 40, WHITE);
     DrawRectangle(SCREENWIDTH - width - 28, 12, width + 16, 36, Fade(WHITE, 0.3f));
     DrawText(TextFormat("%02d:%02d", mins, secs), SCREENWIDTH - width - 20, 20, 20, levelTimer < 60 ? foregroundColour : WHITE);
+#endif
+}
+
+void drawEnemyCounter() {
+#if defined(PLATFORM_ANDROID)
+    int enemiesLeft = entityManager.getEnemyCount();
+    const char* text = TextFormat("ENEMIES %d", enemiesLeft);
+    int fontSize = 18;
+    int width = MeasureText(text, fontSize);
+    float x = SCREENWIDTH - width - 118.0f;
+    float y = 62.0f;
+    DrawRectangleLines(x - 10.0f, y - 6.0f, width + 20, 32, foregroundColour);
+    DrawRectangle(x - 8.0f, y - 4.0f, width + 16, 28, Fade(foregroundColour, 0.18f));
+    DrawText(text, x, y, fontSize, enemiesLeft <= 3 ? foregroundColour : WHITE);
 #endif
 }
 

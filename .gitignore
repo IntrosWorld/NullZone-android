@@ -8,6 +8,7 @@
 /build/
 /.gradle/
 /app/build/
+/app/.cxx/
 /local.properties
 
 # Visual Studio Code settings (optional)
