@@ -52,6 +52,8 @@ private:
     Vector2 customReload = {0, 0};
     Vector2 customPickup = {0, 0};
     Vector2 customPause = {0, 0};
+    std::array<Texture2D, 4> actionIcons{};
+    bool actionIconsLoaded = false;
 
     Rectangle pauseRect() const;
     Vector2 fireCenter() const;
@@ -61,11 +63,12 @@ private:
     Vector2 pickupCenter() const;
     Vector2 pauseCenter() const;
     void setAction(TouchAction action, bool value);
-    static void drawRoundControl(Vector2 center, float radius, const char* label, bool active, Color accent);
+    static void drawRoundControl(Vector2 center, float radius, const char* label, bool active, Color accent, const Texture2D* icon = nullptr);
     static bool pointInCircle(Vector2 point, Vector2 center, float radius);
     static Vector2 screenPoint(Vector2 point);
     void processPoint(Vector2 pos, bool allowMovement);
     void ensureLayout();
+    void ensureActionIcons();
     int hitEditableControl(Vector2 pos) const;
 
 public:
@@ -158,6 +161,16 @@ inline void TouchControls::ensureLayout() {
     aimOrigin = customAim;
     if (!moveActive) moveKnob = moveOrigin;
     aimKnob = Vector2Add(aimOrigin, Vector2Scale(Vector2Normalize(aimVector), aimRadius * 0.45f));
+    ensureActionIcons();
+}
+
+inline void TouchControls::ensureActionIcons() {
+    if (actionIconsLoaded) return;
+    actionIcons[0] = LoadTexture("img/touch/dash.png");
+    actionIcons[1] = LoadTexture("img/touch/grenade.png");
+    actionIcons[2] = LoadTexture("img/touch/reload.png");
+    actionIcons[3] = LoadTexture("img/touch/use.png");
+    actionIconsLoaded = true;
 }
 
 inline void TouchControls::processPoint(Vector2 pos, bool allowMovement) {
@@ -242,11 +255,18 @@ inline void TouchControls::update() {
     ensureLayout();
 }
 
-inline void TouchControls::drawRoundControl(Vector2 center, float radius, const char* label, bool active, Color accent) {
+inline void TouchControls::drawRoundControl(Vector2 center, float radius, const char* label, bool active, Color accent, const Texture2D* icon) {
     Color line = active ? accent : Fade(WHITE, 0.65f);
     Color fill = active ? Fade(accent, 0.28f) : Fade(WHITE, 0.10f);
     DrawCircleV(center, radius, fill);
     DrawCircleLines((int)center.x, (int)center.y, radius, line);
+    if (icon && icon->id > 0) {
+        float iconSize = radius * 0.92f;
+        Rectangle src = {0.0f, 0.0f, (float)icon->width, (float)icon->height};
+        Rectangle dst = {center.x - iconSize * 0.5f, center.y - iconSize * 0.5f, iconSize, iconSize};
+        DrawTexturePro(*icon, src, dst, Vector2Zero(), 0.0f, line);
+        return;
+    }
     int fontSize = (int)(radius * 0.34f);
     int width = MeasureText(label, fontSize);
     DrawText(label, (int)(center.x - width / 2), (int)(center.y - fontSize / 2), fontSize, line);
@@ -268,10 +288,10 @@ inline void TouchControls::draw() const {
     DrawCircleLines((int)aimKnob.x, (int)aimKnob.y, aimRadius * 0.34f, Fade(WHITE, 0.82f * a));
 
     drawRoundControl(fireCenter(), fireRadius, "FIRE", down[(size_t)TouchAction::Fire], accent);
-    drawRoundControl(dashCenter(), buttonRadius, "DASH", down[(size_t)TouchAction::Dash], accent);
-    drawRoundControl(grenadeCenter(), buttonRadius, "GR", down[(size_t)TouchAction::Grenade], accent);
-    drawRoundControl(reloadCenter(), buttonRadius, "RLD", down[(size_t)TouchAction::Reload], accent);
-    drawRoundControl(pickupCenter(), buttonRadius, "USE", down[(size_t)TouchAction::PickUp], accent);
+    drawRoundControl(dashCenter(), buttonRadius, "", down[(size_t)TouchAction::Dash], accent, &actionIcons[0]);
+    drawRoundControl(grenadeCenter(), buttonRadius, "", down[(size_t)TouchAction::Grenade], accent, &actionIcons[1]);
+    drawRoundControl(reloadCenter(), buttonRadius, "", down[(size_t)TouchAction::Reload], accent, &actionIcons[2]);
+    drawRoundControl(pickupCenter(), buttonRadius, "", down[(size_t)TouchAction::PickUp], accent, &actionIcons[3]);
 
     Rectangle pause = pauseRect();
     DrawRectangleRec(pause, Fade(deep, down[(size_t)TouchAction::Pause] ? 0.55f : 0.30f));

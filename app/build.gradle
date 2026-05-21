@@ -56,7 +56,7 @@ tasks.register("syncGameAssets", Copy) {
     into "$buildDir/generated/assets/nullzone"
     from(rootProject.file("img")) {
         into "img"
-        include "*.png"
+        include "**/*.png"
     }
     from(rootProject.file("audio")) {
         into "audio"
