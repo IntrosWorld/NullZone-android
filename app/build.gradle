@@ -1,0 +1,77 @@
+plugins {
+    id "com.android.application"
+}
+
+def raylibDir = providers.gradleProperty("raylib.dir")
+        .orElse(providers.environmentVariable("RAYLIB_PATH"))
+        .orElse("F:/Android/raylib/raylib-4.2.0")
+        .get()
+        .replace("\\", "/")
+
+android {
+    namespace "com.nullzone.game"
+    compileSdk 36
+    ndkVersion "25.2.9519653"
+
+    androidResources {
+        noCompress += ["wav"]
+    }
+
+    defaultConfig {
+        applicationId "com.nullzone.game"
+        minSdk 23
+        targetSdk 35
+        versionCode 2
+        versionName "1.0.1"
+
+        externalNativeBuild {
+            cmake {
+                arguments "-DANDROID_PLATFORM=android-23",
+                        "-DANDROID_STL=c++_static",
+                        "-DRAYLIB_PATH=${raylibDir}"
+                cppFlags "-std=c++17"
+            }
+        }
+
+        ndk {
+            abiFilters "arm64-v8a", "x86_64"
+        }
+    }
+
+    sourceSets {
+        main {
+            assets.srcDirs += "$buildDir/generated/assets/nullzone"
+        }
+    }
+
+    externalNativeBuild {
+        cmake {
+            path "src/main/cpp/CMakeLists.txt"
+            version "3.22.1"
+        }
+    }
+}
+
+tasks.register("syncGameAssets", Copy) {
+    into "$buildDir/generated/assets/nullzone"
+    from(rootProject.file("img")) {
+        into "img"
+        include "**/*.png"
+    }
+    from(rootProject.file("audio")) {
+        into "audio"
+        include "*.wav"
+    }
+    from(rootProject.file("levels")) {
+        into "levels"
+        include "*.png"
+    }
+    from(rootProject.file("shaders")) {
+        into "shaders"
+        include "**/*.glsl"
+    }
+}
+
+tasks.named("preBuild").configure {
+    dependsOn "syncGameAssets"
+}

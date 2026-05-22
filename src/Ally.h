@@ -113,7 +113,7 @@ class Ally : public Entity {
                 } else {
                     timeSinceMoved = 0;
                     maxStillTime = 0.6f + 0.8f * GetRandomValue(0, 100) / 100.0f;
-                    moveTarget = position + Vector2Scale(Vector2Rotate(Vector2{1.0f, 0.0f}, GetRandomValue(0, 360)), 30);
+                    moveTarget = Vector2Add(position, Vector2Scale(Vector2Rotate(Vector2{1.0f, 0.0f}, GetRandomValue(0, 360)), 30));
                 }
             }
             

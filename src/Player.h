@@ -71,7 +71,14 @@ public:
 };
 
 inline Vector2 Player::getGlobalMousePosition() const {
+#if defined(PLATFORM_ANDROID)
+    Vector2 aim = input.getAimDirection();
+    if (Vector2LengthSqr(aim) < 0.01f) aim = lookInput;
+    if (Vector2LengthSqr(aim) < 0.01f) aim = {1, 0};
+    return Vector2Add(position, Vector2Scale(Vector2Normalize(aim), 800.0f));
+#else
     return GetScreenToWorld2D(GetMousePosition(), cam.cam);
+#endif
 }
 
 Player::Player() : Entity() {
@@ -176,6 +183,12 @@ inline void Player::updateGun() {
 inline void Player::handleInput() {
     velocity = input.getStick("Move");
 
+#if defined(PLATFORM_ANDROID)
+    Vector2 stickDir = input.getStick("Look");
+    if (Vector2LengthSqr(stickDir) > 0.01f) {
+        lookInput = stickDir;
+    }
+#else
     Vector2 mouseDir = Vector2Subtract(getGlobalMousePosition(), position);
     Vector2 stickDir = input.getStick("Look");
     if (Vector2LengthSqr(GetMouseDelta()) > 0.0f) {
@@ -187,6 +200,7 @@ inline void Player::handleInput() {
     else {
         lookInput = lookInput;
     }
+#endif
     
     if (input.getButton("Dash", BUTTON_STATE::PRESSED) && dashing == 0 && charges > 0) {
         dashVelocity = Vector2Scale(Vector2Normalize(velocity), 10.0f*maxSpeed);
@@ -230,7 +244,7 @@ inline void Player::handleMovement() {
         if (sprite.frame == 3 || sprite.frame == 7) {
             if (!footStepFlag) {
                 footStepFlag = true;
-                soundManager.playSoundWithVarPitch(SOUNDS::ALT_FOOT);
+                soundManager.playSoundWithVarPitch(SOUNDS::FOOT);
             }
         } else {
             footStepFlag = false;
@@ -242,7 +256,11 @@ inline void Player::handleMovement() {
     if (lookInput.x > 0) sprite.flipH = false;
     else sprite.flipH = true;
 
+#if defined(PLATFORM_ANDROID)
+    aimDel = Vector2Add(aimDel, Vector2Scale(Vector2Normalize(lookInput), 18.0f * delta));
+#else
     aimDel = Vector2Add(aimDel, Vector2Scale(Vector2Subtract(getGlobalMousePosition(), cam.cam.target), 0.5 * delta));
+#endif
     aimDel = Vector2ClampValue(aimDel, -30/gun.scope, 30/gun.scope);
 
     float zoom = gun.scope * (1 - Vector2LengthSqr(velocity) / (maxSpeed * maxSpeed) * 0.02f);

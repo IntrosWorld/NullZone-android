@@ -10,14 +10,27 @@
 
 Game game = Game();
 
-int main() {
+int main(int argc, char* argv[]) {
+    (void)argc;
+    (void)argv;
+#if defined(PLATFORM_ANDROID)
+    SetConfigFlags(FLAG_FULLSCREEN_MODE);
+    InitWindow(0, 0, "NullZone");
+    Settings::load();
+    SCREENWIDTH = GetScreenWidth();
+    SCREENHEIGHT = GetScreenHeight();
+#else
     Settings::load();
     SCREENWIDTH = Settings::resX;
     SCREENHEIGHT = Settings::resY;
     SetConfigFlags(FLAG_MSAA_4X_HINT);
     InitWindow(SCREENWIDTH, SCREENHEIGHT, "NullZone");
+    InitAudioDevice();
+#endif
+#if !defined(PLATFORM_ANDROID)
     if (!Settings::sounds) SetMasterVolume(0);
-    else SetMasterVolume(100);
+    else SetMasterVolume(1);
+#endif
     game.init();
     SetTargetFPS(Settings::fps);
     while(!WindowShouldClose()) {
@@ -29,7 +42,9 @@ int main() {
         EndDrawing();
     }
     game.unload();
+#if !defined(PLATFORM_ANDROID)
     CloseAudioDevice();
+#endif
     CloseWindow();
 
     return 0;
